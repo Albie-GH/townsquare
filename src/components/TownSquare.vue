@@ -35,9 +35,9 @@
       ></Player>
     </ul>
 
+    <div class="bluff-trays" v-if="players.length">
     <div
       class="bluffs"
-      v-if="players.length"
       ref="bluffs"
       :class="{ closed: !isBluffsOpen }"
     >
@@ -56,6 +56,29 @@
           <Token :role="bluffs[index - 1]"></Token>
         </li>
       </ul>
+    </div>
+
+    <!-- Storytellers: a player has the "Lunatic" reminder, so they get bluffs too -->
+    <div
+      class="bluffs lunatic-bluffs"
+      v-if="hasLunatic"
+      :class="{ closed: !isLunaticBluffsOpen }"
+    >
+      <h3>
+        <span>Lunatic bluffs</span>
+        <font-awesome-icon icon="times-circle" @click.stop="toggleLunaticBluffs" />
+        <font-awesome-icon icon="plus-circle" @click.stop="toggleLunaticBluffs" />
+      </h3>
+      <ul>
+        <li
+          v-for="index in bluffSize"
+          :key="index"
+          @click="openRoleModal(LUNATIC_SLOTS - index + 1)"
+        >
+          <Token :role="lunaticBluffs[index - 1]"></Token>
+        </li>
+      </ul>
+    </div>
     </div>
 
     <div class="fabled" :class="{ closed: !isFabledOpen }" v-if="fabled.length">
@@ -103,7 +126,7 @@ import { mapGetters, mapState } from "vuex";
 import Player from "./Player";
 import Token from "./Token";
 import ReminderModal from "./modals/ReminderModal";
-import RoleModal from "./modals/RoleModal";
+import RoleModal, { LUNATIC_SLOTS } from "./modals/RoleModal";
 import StorytellerToken from "./StorytellerToken";
 import voice from "../voice";
 import PhaseBar from "./PhaseBar";
@@ -126,7 +149,16 @@ export default {
   computed: {
     ...mapGetters({ nightOrder: "players/nightOrder" }),
     ...mapState(["grimoire", "roles", "session"]),
-    ...mapState("players", ["players", "bluffs", "fabled"])
+    ...mapState("players", ["players", "bluffs", "lunaticBluffs", "fabled"]),
+    // Storytellers only: someone has the Lunatic's "Lunatic" reminder
+    hasLunatic() {
+      return (
+        !this.session.isSpectator &&
+        this.players.some(p =>
+          (p.reminders || []).some(r => r.role === "lunatic" && r.name === "Lunatic")
+        )
+      );
+    }
   },
   watch: {
     // the Storyteller sent you the demon bluffs: open the tray
@@ -143,12 +175,17 @@ export default {
       move: -1,
       nominate: -1,
       isBluffsOpen: false,
+      isLunaticBluffsOpen: true,
+      LUNATIC_SLOTS,
       isFabledOpen: true
     };
   },
   methods: {
     toggleBluffs() {
       this.isBluffsOpen = !this.isBluffsOpen;
+    },
+    toggleLunaticBluffs() {
+      this.isLunaticBluffsOpen = !this.isLunaticBluffsOpen;
     },
     toggleFabled() {
       this.isFabledOpen = !this.isFabledOpen;
@@ -465,16 +502,26 @@ export default {
 }
 
 /***** Demon bluffs / Fabled *******/
-#townsquare > .bluffs,
-#townsquare > .fabled {
+// the demon bluffs and the Lunatic's bluffs, side by side in the bottom left
+#townsquare > .bluff-trays {
   position: absolute;
-  &.bluffs {
-    bottom: 10px;
-  }
-  &.fabled {
-    top: 10px;
-  }
+  bottom: 10px;
   left: 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  z-index: 50;
+  transform-origin: bottom left;
+  transition: all 200ms ease-in-out;
+}
+#townsquare > .bluff-trays > .bluffs,
+#townsquare > .fabled {
+  position: relative;
+  &.fabled {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+  }
   background: rgba(0, 0, 0, 0.5);
   border-radius: 10px;
   border: 3px solid black;
@@ -564,7 +611,7 @@ export default {
   top: calc(20px + 11vh + 150px);
 }
 
-#townsquare.public > .bluffs {
+#townsquare.public > .bluff-trays {
   opacity: 0;
   transform: scale(0.1);
 }

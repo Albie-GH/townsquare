@@ -11,23 +11,27 @@
   },
   {
     "id": "angel",
-    "firstNightReminder": "",
+    "firstNightReminder": "Announce which players are protected by the Angel.",
     "otherNightReminder": "",
     "reminders": ["Protect", "Something Bad"],
     "setup": false,
     "name": "Angel",
     "team": "fabled",
-    "ability": "Something bad might happen to whoever is most responsible for the death of a new player."
+    "ability": "Something bad might happen to whoever is most responsible for the death of a new player.",
+    "firstNight": 2,
+    "otherNight": 0
   },
   {
     "id": "buddhist",
-    "firstNightReminder": "",
+    "firstNightReminder": "Announce which players are affected by the Buddhist.",
     "otherNightReminder": "",
     "reminders": [],
     "setup": false,
     "name": "Buddhist",
     "team": "fabled",
-    "ability": "For the first 2 minutes of each day, veteran players may not talk."
+    "ability": "For the first 2 minutes of each day, veteran players may not talk.",
+    "firstNight": 3,
+    "otherNight": 0
   },
   {
     "id": "hellslibrarian",
@@ -61,14 +65,15 @@
   },
   {
     "id": "toymaker",
-    "firstNightReminder": "",
-    "otherNight": 1,
+    "firstNightReminder": "Resolve Minion Info and Demon Info, even though there are fewer than 7 players.",
+    "otherNight": 3,
     "otherNightReminder": "If it is a night when a Demon attack could end the game, and the Demon is marked “Final night: No Attack,” then the Demon does not act tonight. (Do not wake them.)",
     "reminders": ["Final Night: No Attack"],
     "setup": false,
     "name": "Toymaker",
     "team": "fabled",
-    "ability": "The Demon may choose not to attack & must do this at least once per game. Evil players get normal starting info."
+    "ability": "The Demon may choose not to attack & must do this at least once per game. Evil players get normal starting info.",
+    "firstNight": 4
   },
   {
     "id": "fibbin",
@@ -83,13 +88,14 @@
   {
     "id": "duchess",
     "firstNightReminder": "",
-    "otherNight": 1,
+    "otherNight": 2,
     "otherNightReminder": "Wake each player marked “Visitor” or “False Info” one at a time. Show them the Duchess token, then fingers (1, 2, 3) equaling the number of evil players marked “Visitor” or, if you are waking the player marked “False Info,” show them any number of fingers except the number of evil players marked “Visitor.”",
     "reminders": ["Visitor", "False Info"],
     "setup": false,
     "name": "Duchess",
     "team": "fabled",
-    "ability": "Each day, 3 players may choose to visit you. At night*, each visitor learns how many visitors are evil, but 1 gets false info."
+    "ability": "Each day, 3 players may choose to visit you. At night*, each visitor learns how many visitors are evil, but 1 gets false info.",
+    "firstNight": 0
   },
   {
     "id": "sentinel",
@@ -120,17 +126,175 @@
     "setup": false,
     "name": "Djinn",
     "team": "fabled",
-    "ability": "Use the Djinn's special rule. All players know what it is."
+    "ability": "Use the Djinn's special rule. All players know what it is.",
+    "otherNight": 0
   },
   {
     "id": "stormcatcher",
-    "firstNight": 1,
+    "firstNight": 5,
     "firstNightReminder": "Mark a good player as \"Safe\". Wake each evil player and show them the marked player.",
     "otherNightReminder": "",
     "reminders": ["Safe"],
     "setup": false,
     "name": "Storm Catcher",
     "team": "fabled",
-    "ability": "Name a good character. If in play, they can only die by execution, but evil players learn which player it is."
+    "ability": "Name a good character. If in play, they can only die by execution, but evil players learn which player it is.",
+    "otherNight": 0
+  },
+  {
+    "id": "deusexfiasco",
+    "name": "Deus ex Fiasco",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": ["Whoopsie"],
+    "setup": true,
+    "ability": "At least once per game, the Storyteller will make a mistake, correct it, and publicly admit to it."
+  },
+  {
+    "id": "ferryman",
+    "name": "Ferryman",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "ability": "On the final day, all dead players regain their vote token."
+  },
+  {
+    "id": "bigwig",
+    "name": "Big Wig",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "ability": "Each nominee chooses a player: until voting, only they may speak & they are mad the nominee is good or they might die."
+  },
+  {
+    "id": "bootlegger",
+    "name": "Bootlegger",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": ["?", "?"],
+    "setup": true,
+    "ability": "This script has homebrew characters or rules."
+  },
+  {
+    "id": "gardener",
+    "name": "Gardener",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": true,
+    "ability": "The Storyteller assigns all players' characters."
+  },
+  {
+    "id": "godofug",
+    "name": "God of Ug",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": ["Hat"],
+    "setup": false,
+    "ability": "One Ug hat. When wear Ug hat, must speak one sound at a time but vote twice. If fail, pass Ug hat."
+  },
+  {
+    "id": "hindu",
+    "name": "Hindu",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "ability": "The first 4 players to die are immediately reincarnated as Travellers of the same alignment."
+  },
+  {
+    "id": "knaves",
+    "name": "Knaves",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "ability": "There are 2 Storytellers: one lies & one tells the truth. Once per game, at dusk, they might switch."
+  },
+  {
+    "id": "pope",
+    "name": "Pope",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": true,
+    "ability": "There are duplicate good characters in play. They might also be bluffs."
+  },
+  {
+    "id": "tor",
+    "name": "Tor",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 19,
+    "firstNightReminder": "Skip Minion Info and Demon Info.",
+    "otherNight": 74,
+    "otherNightReminder": "If a player died tonight, show the 'YOU ARE' info token, their character token, & give a thumb signal.",
+    "reminders": [],
+    "setup": true,
+    "ability": "Players don't know their character or alignment. They learn them when they die."
+  },
+  {
+    "id": "ventriloquist",
+    "name": "Ventriloquist",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": ["Mad"],
+    "setup": false,
+    "ability": "If a player is mad as a fresh character during their nomination, they might not die if executed today."
+  },
+  {
+    "id": "zenomancer",
+    "name": "Zenomancer",
+    "edition": "",
+    "team": "fabled",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": ["Goal", "Goal", "Goal"],
+    "setup": false,
+    "ability": "One or more players each have a goal. When achieved, that player learns a piece of true info."
   }
 ]

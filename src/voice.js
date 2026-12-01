@@ -80,11 +80,16 @@ function loadVolumes() {
   }
 }
 
+// quiet automatic reconnects after the connection drops (ms before each try)
+const RETRY_DELAYS = [1000, 3000, 6000];
+
 class VoiceChat {
   constructor() {
     // reactive state, bound by Menu.vue and Player.vue
     this.state = Vue.observable({
       joined: false,
+      disconnected: false, // voice dropped by itself (not by leaving): offer to reconnect
+      reconnecting: false, // trying to get voice back after it dropped
       micOn: true,
       level: 0,
       error: "",
@@ -176,12 +181,18 @@ class VoiceChat {
     this._tickTimer = null;
     this._statsTimer = null;
     this._unlockHandler = null;
+    this._lastJoin = null; // what join() was last called with, for reconnecting
+    this._retries = 0; // automatic reconnects tried since the last drop
+    this._retryTimer = null;
   }
 
   async join(room, name, playerId, isHost = false) {
     if (this._ws || this._busy) return;
     this._busy = true;
     this.state.error = "";
+    this.state.disconnected = false;
+    clearTimeout(this._retryTimer);
+    this._lastJoin = { room, name, playerId, isHost };
     this._playerId = playerId || "";
     this.state.hostPlayerId = isHost ? this._playerId : "";
     this._joinedAsHost = !!isHost;
@@ -203,6 +214,12 @@ class VoiceChat {
       this._busy = false;
       this.state.error =
         "Microphone blocked. Allow mic access (needs HTTPS or localhost).";
+      // a reconnect that can't get the mic: stop trying and offer the button
+      if (this.state.reconnecting) {
+        clearTimeout(this._retryTimer);
+        this.state.reconnecting = false;
+        this.state.disconnected = true;
+      }
       return;
     }
     if (gen !== this._gen) {
@@ -244,7 +261,19 @@ class VoiceChat {
       });
     ws.onmessage = e => this._onMessage(JSON.parse(e.data));
     ws.onclose = () => {
-      if (this._ws === ws) this._teardown("Voice server disconnected.");
+      if (this._ws === ws) {
+        this._teardown("Voice server disconnected.");
+        if (!this._lastJoin) return;
+        // try again quietly a few times, then ask
+        if (this._retries < RETRY_DELAYS.length) {
+          const delay = RETRY_DELAYS[this._retries++];
+          this.state.reconnecting = true;
+          this._retryTimer = setTimeout(() => this._rejoin(), delay);
+        } else {
+          this.state.reconnecting = false;
+          this.state.disconnected = true;
+        }
+      }
     };
     this._tickTimer = setInterval(() => this._tick(), 100);
     this._statsTimer = setInterval(() => this._pollStats(), 3000);
@@ -259,7 +288,30 @@ class VoiceChat {
   }
 
   leave() {
+    this._lastJoin = null;
+    this._retries = 0;
+    clearTimeout(this._retryTimer);
+    this.state.reconnecting = false;
     this._teardown("");
+    this.state.disconnected = false;
+  }
+
+  // the Reconnect button: one try, the notification comes back if it fails
+  reconnect() {
+    this._retries = RETRY_DELAYS.length;
+    this.state.reconnecting = true;
+    this._rejoin();
+  }
+
+  // join again with what you joined with last time (after the connection dropped)
+  _rejoin() {
+    const j = this._lastJoin;
+    if (!j || this._ws || this._busy) return;
+    this.join(j.room, j.name, j.playerId, j.isHost);
+  }
+
+  dismissDisconnected() {
+    this.state.disconnected = false;
   }
 
   // Players: the name to join voice with (a promise). Asks the first time, in the
@@ -1041,8 +1093,16 @@ class VoiceChat {
   async _onMessage(msg) {
     if (msg.type === "error") {
       this._teardown(msg.message);
+      // the server turned a reconnect away: stop trying and offer the button
+      if (this.state.reconnecting) {
+        clearTimeout(this._retryTimer);
+        this.state.reconnecting = false;
+        this.state.disconnected = true;
+      }
     } else if (msg.type === "welcome") {
       this.state.joined = true;
+      this._retries = 0; // connected again, so a later drop gets fresh retries
+      this.state.reconnecting = false;
       this.state.phase = msg.phase || "day";
       this._serverPhase = this.state.phase;
       this.state.chats = msg.chats || [];

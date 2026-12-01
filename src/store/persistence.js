@@ -1,4 +1,26 @@
 module.exports = store => {
+  // This game's data (the Grimoire, bluffs, script, session and seat) lives in
+  // sessionStorage: it survives a reload but goes when the tab is closed, so old
+  // games don't pile up in the browser. Settings and names stay in localStorage.
+  const game = window.sessionStorage;
+  const GAME_KEYS = [
+    "roles",
+    "edition",
+    "bluffs",
+    "lunaticBluffs",
+    "fabled",
+    "players",
+    "session",
+    "playerId"
+  ];
+  // move a game saved by an older version over once, then forget it here
+  GAME_KEYS.forEach(key => {
+    const old = localStorage.getItem(key);
+    if (old === null) return;
+    if (game.getItem(key) === null) game.setItem(key, old);
+    localStorage.removeItem(key);
+  });
+
   const updatePagetitle = isPublic =>
     (document.title = `Blood on the Clocktower ${
       isPublic ? "Town Square" : "Grimoire"
@@ -26,33 +48,41 @@ module.exports = store => {
     store.commit("toggleGrimoire", true);
   }
   updatePagetitle(store.state.grimoire.isPublic);
-  if (localStorage.roles !== undefined) {
-    store.commit("setCustomRoles", JSON.parse(localStorage.roles));
+  if (game.roles !== undefined) {
+    store.commit("setCustomRoles", JSON.parse(game.roles));
     store.commit("setEdition", { id: "custom" });
   }
-  if (localStorage.edition !== undefined) {
+  if (game.edition !== undefined) {
     // this will initialize state.roles for official editions
-    store.commit("setEdition", JSON.parse(localStorage.edition));
+    store.commit("setEdition", JSON.parse(game.edition));
   }
-  if (localStorage.bluffs !== undefined) {
-    JSON.parse(localStorage.bluffs).forEach((role, index) => {
+  if (game.bluffs !== undefined) {
+    JSON.parse(game.bluffs).forEach((role, index) => {
       store.commit("players/setBluff", {
         index,
         role: store.state.roles.get(role) || {}
       });
     });
   }
-  if (localStorage.fabled !== undefined) {
+  if (game.lunaticBluffs !== undefined) {
+    JSON.parse(game.lunaticBluffs).forEach((role, index) => {
+      store.commit("players/setLunaticBluff", {
+        index,
+        role: store.state.roles.get(role) || {}
+      });
+    });
+  }
+  if (game.fabled !== undefined) {
     store.commit("players/setFabled", {
-      fabled: JSON.parse(localStorage.fabled).map(
+      fabled: JSON.parse(game.fabled).map(
         fabled => store.state.fabled.get(fabled.id) || fabled
       )
     });
   }
-  if (localStorage.players) {
+  if (game.players) {
     store.commit(
       "players/set",
-      JSON.parse(localStorage.players).map(player => ({
+      JSON.parse(game.players).map(player => ({
         ...player,
         role:
           store.state.roles.get(player.role) ||
@@ -62,11 +92,11 @@ module.exports = store => {
     );
   }
   /**** Session related data *****/
-  if (localStorage.getItem("playerId")) {
-    store.commit("session/setPlayerId", localStorage.getItem("playerId"));
+  if (game.getItem("playerId")) {
+    store.commit("session/setPlayerId", game.getItem("playerId"));
   }
-  if (localStorage.getItem("session") && !window.location.hash.substr(1)) {
-    const [spectator, sessionId] = JSON.parse(localStorage.getItem("session"));
+  if (game.getItem("session") && !window.location.hash.substr(1)) {
+    const [spectator, sessionId] = JSON.parse(game.getItem("session"));
     store.commit("session/setSpectator", spectator);
     store.commit("session/setSessionId", sessionId);
   }
@@ -118,27 +148,30 @@ module.exports = store => {
         }
         break;
       case "setEdition":
-        localStorage.setItem("edition", JSON.stringify(payload));
+        game.setItem("edition", JSON.stringify(payload));
         if (state.edition.isOfficial) {
-          localStorage.removeItem("roles");
+          game.removeItem("roles");
         }
         break;
       case "setCustomRoles":
         if (!payload.length) {
-          localStorage.removeItem("roles");
+          game.removeItem("roles");
         } else {
-          localStorage.setItem("roles", JSON.stringify(payload));
+          game.setItem("roles", JSON.stringify(payload));
         }
         break;
       case "players/setBluff":
-        localStorage.setItem(
-          "bluffs",
+        game.setItem("bluffs",
           JSON.stringify(state.players.bluffs.map(({ id }) => id))
         );
         break;
+      case "players/setLunaticBluff":
+        game.setItem("lunaticBluffs",
+          JSON.stringify(state.players.lunaticBluffs.map(r => (r && r.id) || ""))
+        );
+        break;
       case "players/setFabled":
-        localStorage.setItem(
-          "fabled",
+        game.setItem("fabled",
           JSON.stringify(
             state.players.fabled.map(fabled =>
               fabled.isCustom ? fabled : { id: fabled.id }
@@ -154,8 +187,7 @@ module.exports = store => {
       case "players/swap":
       case "players/move":
         if (state.players.players.length) {
-          localStorage.setItem(
-            "players",
+          game.setItem("players",
             JSON.stringify(
               state.players.players.map(player => ({
                 ...player,
@@ -165,24 +197,23 @@ module.exports = store => {
             )
           );
         } else {
-          localStorage.removeItem("players");
+          game.removeItem("players");
         }
         break;
       case "session/setSessionId":
         if (payload) {
-          localStorage.setItem(
-            "session",
+          game.setItem("session",
             JSON.stringify([state.session.isSpectator, payload])
           );
         } else {
-          localStorage.removeItem("session");
+          game.removeItem("session");
         }
         break;
       case "session/setPlayerId":
         if (payload) {
-          localStorage.setItem("playerId", payload);
+          game.setItem("playerId", payload);
         } else {
-          localStorage.removeItem("playerId");
+          game.removeItem("playerId");
         }
         break;
     }

@@ -179,10 +179,13 @@
       border-width: 2px;
     }
   }
-  #app #townsquare > .bluffs {
+  #app #townsquare > .bluff-trays {
     left: 6px;
     bottom: 6px;
-    border-width: 2px;
+    gap: 6px;
+    > .bluffs {
+      border-width: 2px;
+    }
   }
 
   // ---- right: spectators under the top icons, the mic panel and sheets at the

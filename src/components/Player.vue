@@ -23,7 +23,7 @@
           'out-of-room': outOfRoom,
           revealed: !!player.revealed,
           'needs-role': needsRole,
-          'revealed-drunk': player.revealed === 'drunk'
+          'revealed-twist': isTwist
         },
         player.role.team
       ]"
@@ -73,7 +73,8 @@
       <!-- spectators: an empty seat's portrait says "Claim Seat" on hover, one click takes it -->
       <div class="claim-label" v-if="quickClaim">Claim Seat</div>
       <!-- End of Game: like hiding the grimoire, the portrait and the revealed
-           role are two sides of a card, and "Reveal as Drunk" turns it once more -->
+           role are two sides of a card, and "Reveal as Drunk" / "Reveal as Lunatic"
+           turns it once more -->
       <template v-if="showReveal">
         <Token
           class="reveal-face role"
@@ -81,8 +82,8 @@
           @set-role="onTokenClick"
         />
         <Token
-          class="reveal-face drunk"
-          :role="drunkRole || {}"
+          class="reveal-face twist"
+          :role="twistRole || {}"
           @set-role="onTokenClick"
         />
       </template>
@@ -196,8 +197,11 @@
             <li @click="addRoleIcon">
               <font-awesome-icon icon="theater-masks" />Select role
             </li>
-            <li @click="sendBluffs" v-if="canSendBluffs">
+            <li @click="sendBluffs(bluffs)" v-if="canSendBluffs">
               <font-awesome-icon icon="theater-masks" />Send Demon Bluffs
+            </li>
+            <li @click="sendBluffs(lunaticBluffs)" v-if="canSendLunaticBluffs">
+              <font-awesome-icon icon="theater-masks" />Send Lunatic Bluffs
             </li>
             <li @click="sendGrimoire" v-if="canSendGrimoire">
               <font-awesome-icon icon="book-open" />Send Grimoire
@@ -225,8 +229,11 @@
             <li @click="reveal(player.role.id)" v-if="canReveal">
               <font-awesome-icon icon="eye" />Reveal Role
             </li>
-            <li @click="reveal('drunk')" v-if="canRevealDrunk">
+            <li @click="reveal('drunk')" v-if="canRevealTwist">
               <font-awesome-icon icon="wine-bottle" />Reveal as Drunk
+            </li>
+            <li @click="reveal('lunatic')" v-if="canRevealTwist">
+              <font-awesome-icon icon="theater-masks" />Reveal as Lunatic
             </li>
             <li
               @click="nominatePlayer()"
@@ -392,6 +399,9 @@ import voice from "../voice";
 // characters that get to see the Grimoire (add "widow" etc. here)
 const GRIMOIRE_ROLES = ["spy"];
 
+// End of Game: revealing as one of these turns the card over a second time
+const TWISTS = ["drunk", "lunatic"];
+
 export default {
   components: {
     Token
@@ -403,7 +413,7 @@ export default {
     }
   },
   computed: {
-    ...mapState("players", ["players", "bluffs"]),
+    ...mapState("players", ["players", "bluffs", "lunaticBluffs"]),
     ...mapState(["grimoire", "session"]),
     ...mapGetters({ nightOrder: "players/nightOrder" }),
     index: function() {
@@ -471,7 +481,24 @@ export default {
         !!this.player.id &&
         !!this.player.role &&
         this.player.role.team === "demon" &&
+        !this.isLunatic &&
         this.bluffs.some(r => r && r.id)
+      );
+    },
+    // this player has the "Lunatic" reminder (they think they're the Demon)
+    isLunatic: function() {
+      return (this.player.reminders || []).some(
+        r => r.role === "lunatic" && r.name === "Lunatic"
+      );
+    },
+    // the Lunatic gets their own bluffs, which arrive as their "demon bluffs"
+    canSendLunaticBluffs: function() {
+      return (
+        !this.session.isSpectator &&
+        this.voice.joined &&
+        !!this.player.id &&
+        this.isLunatic &&
+        this.lunaticBluffs.some(r => r && r.id)
       );
     },
     playerMuted: function() {
@@ -497,14 +524,19 @@ export default {
     showReveal: function() {
       return this.voice.phase === "end" || !!this.player.revealed;
     },
-    // the role side: the revealed role, or (after "Reveal as Drunk") the one shown before
+    // revealed as the Drunk or the Lunatic: the card turns over once more
+    isTwist: function() {
+      return TWISTS.includes(this.player.revealed);
+    },
+    // the role side: the revealed role, or (after "Reveal as Drunk/Lunatic") the one shown before
     roleFaceRole: function() {
       const id = this.player.revealed;
-      if (id && id !== "drunk") return this.roleById(id);
+      if (id && !this.isTwist) return this.roleById(id);
       return this.revealFrom;
     },
-    drunkRole: function() {
-      return this.roleById("drunk");
+    // the second turn's side: the Drunk or the Lunatic
+    twistRole: function() {
+      return this.roleById(this.isTwist ? this.player.revealed : "drunk");
     },
     canReveal: function() {
       return (
@@ -514,12 +546,10 @@ export default {
         !this.player.revealed
       );
     },
-    // after revealing, the Storyteller can show they were really the Drunk
-    canRevealDrunk: function() {
+    // after revealing, the Storyteller can show they were really the Drunk or the Lunatic
+    canRevealTwist: function() {
       return (
-        this.voice.phase === "end" &&
-        !!this.player.revealed &&
-        this.player.revealed !== "drunk"
+        this.voice.phase === "end" && !!this.player.revealed && !this.isTwist
       );
     },
     // while you're in a private chat, everyone not in it is darkened
@@ -864,10 +894,10 @@ export default {
       this.isTokenMenuOpen = false;
       voice.lowerHand(this.player.id);
     },
-    sendBluffs() {
+    sendBluffs(list) {
       this.isTokenMenuOpen = false;
       const roles = [0, 1, 2].map(i => {
-        const role = this.bluffs[i];
+        const role = list[i];
         if (!role || !role.id) return null;
         return role.isCustom ? role : { id: role.id };
       });
@@ -1048,12 +1078,12 @@ export default {
   transition: transform 600ms ease-in-out;
 }
 .player.revealed .token.reveal-face.role,
-.player.revealed-drunk .token.reveal-face.drunk {
+.player.revealed-twist .token.reveal-face.twist {
   transform: perspective(400px) rotateY(0deg) !important;
   // the side facing up takes the clicks (the portrait is turned away)
   pointer-events: auto;
 }
-.player.revealed-drunk .token.reveal-face.role {
+.player.revealed-twist .token.reveal-face.role {
   transform: perspective(400px) rotateY(-180deg) !important;
   pointer-events: none;
 }

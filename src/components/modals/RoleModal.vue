@@ -15,6 +15,8 @@
       {{
         playerIndex >= 0 && players.length
           ? players[playerIndex].name
+          : playerIndex <= -101
+          ? "the Lunatic's bluffs"
           : "bluffing"
       }}
     </h3>
@@ -65,6 +67,9 @@ import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal";
 import Token from "../Token";
 
+// the Lunatic's bluff slots are opened as -101, -102, -103
+export const LUNATIC_SLOTS = -101;
+
 export default {
   components: { Token, Modal },
   props: ["playerIndex"],
@@ -74,8 +79,10 @@ export default {
       const players = this.$store.state.players.players;
       this.$store.state.roles.forEach(role => {
         // don't show bluff roles that are already assigned to players
+        // (the Lunatic's bluffs may include Townsfolk in play)
         if (
           this.playerIndex >= 0 ||
+          (this.playerIndex <= LUNATIC_SLOTS && role.team === "townsfolk") ||
           (this.playerIndex < 0 &&
             !players.some(player => player.role.id === role.id))
         ) {
@@ -104,7 +111,13 @@ export default {
       li.classList.toggle("tip-left", right + TIP_SPACE > window.innerWidth);
     },
     setRole(role) {
-      if (this.playerIndex < 0) {
+      if (this.playerIndex <= LUNATIC_SLOTS) {
+        // assign to a Lunatic bluff slot (index -101 and below)
+        this.$store.commit("players/setLunaticBluff", {
+          index: LUNATIC_SLOTS - this.playerIndex,
+          role
+        });
+      } else if (this.playerIndex < 0) {
         // assign to bluff slot (index < 0)
         this.$store.commit("players/setBluff", {
           index: this.playerIndex * -1 - 1,

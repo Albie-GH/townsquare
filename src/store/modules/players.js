@@ -16,7 +16,8 @@ const NEWPLAYER = {
 const state = () => ({
   players: [],
   fabled: [],
-  bluffs: []
+  bluffs: [],
+  lunaticBluffs: [] // the Lunatic's "demon bluffs" (they think they're the Demon)
 });
 
 const getters = {
@@ -96,6 +97,7 @@ const actions = {
     }
     commit("set", players);
     commit("setBluff");
+    commit("setLunaticBluff");
   }
 };
 
@@ -103,6 +105,7 @@ const mutations = {
   clear(state) {
     state.players = [];
     state.bluffs = [];
+    state.lunaticBluffs = [];
     state.fabled = [];
   },
   set(state, players = []) {
@@ -148,6 +151,13 @@ const mutations = {
       state.bluffs.splice(index, 1, role);
     } else {
       state.bluffs = [];
+    }
+  },
+  setLunaticBluff(state, { index, role } = {}) {
+    if (index !== undefined) {
+      state.lunaticBluffs.splice(index, 1, role);
+    } else {
+      state.lunaticBluffs = [];
     }
   },
   setFabled(state, { index, fabled } = {}) {

@@ -14,12 +14,18 @@
 import Modal from "./Modal";
 import { mapMutations, mapState } from "vuex";
 
-// saved in this browser only, so every player has their own notes
+// saved in this tab only (until it's closed), so every player has their own notes
+// for this game
 const NOTEPAD_KEY = "notepad";
+try {
+  localStorage.removeItem(NOTEPAD_KEY); // older versions kept notes for good
+} catch (e) {
+  // storage unavailable
+}
 
 function loadNotes() {
   try {
-    return localStorage.getItem(NOTEPAD_KEY) || "";
+    return sessionStorage.getItem(NOTEPAD_KEY) || "";
   } catch (e) {
     return "";
   }
@@ -40,7 +46,7 @@ export default {
   watch: {
     text(value) {
       try {
-        localStorage.setItem(NOTEPAD_KEY, value);
+        sessionStorage.setItem(NOTEPAD_KEY, value);
       } catch (e) {
         // storage unavailable, notes last until the page is closed
       }

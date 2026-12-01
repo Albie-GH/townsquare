@@ -1,5 +1,20 @@
 <template>
-  <div class="chat-prompts" v-if="voice.joined">
+  <div
+    class="chat-prompts"
+    v-if="voice.joined || voice.disconnected || voice.reconnecting"
+  >
+    <!-- voice dropped by itself: trying again quietly, then asking -->
+    <div class="prompt notice" v-if="!voice.joined && voice.reconnecting">
+      Reconnecting...
+    </div>
+    <div class="prompt" v-else-if="!voice.joined">
+      <div class="text">Voice disconnected</div>
+      <div class="buttons">
+        <div class="button townsfolk" @click="reconnect">Reconnect</div>
+        <div class="button" @click="dismissDisconnected">Dismiss</div>
+      </div>
+    </div>
+    <template v-else>
     <!-- the chat timer is about to close the room you're in (the bell is ringing) -->
     <div class="prompt notice closing" v-if="closingIn > 0">
       Private Room is closing in {{ closingIn }}
@@ -35,6 +50,7 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -153,6 +169,12 @@ export default {
     },
     answer(req, answer) {
       voice.respond(req.id, answer);
+    },
+    reconnect() {
+      voice.reconnect();
+    },
+    dismissDisconnected() {
+      voice.dismissDisconnected();
     }
   }
 };

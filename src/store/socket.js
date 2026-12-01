@@ -991,6 +991,7 @@ export default store => {
     "players/set",
     "players/clear",
     "players/setBluff",
+    "players/setLunaticBluff",
     "players/setFabled",
     "setEdition",
     "setCustomRoles"
@@ -1032,7 +1033,7 @@ export default store => {
     };
   };
   const snapshot = () => {
-    const { players, bluffs, fabled } = store.state.players;
+    const { players, bluffs, lunaticBluffs, fabled } = store.state.players;
     return {
       ...editionRef(),
       players: players.map(p => ({
@@ -1047,6 +1048,7 @@ export default store => {
         revealed: p.revealed || ""
       })),
       bluffs: bluffs.map(roleRef),
+      lunaticBluffs: lunaticBluffs.map(roleRef),
       fabled: fabled.map(roleRef)
     };
   };
@@ -1115,6 +1117,13 @@ export default store => {
       store.commit("players/setBluff");
       bluffs.forEach((role, index) =>
         store.commit("players/setBluff", { index, role: findRole(role) })
+      );
+    }
+    const lunaticBluffs = snap.lunaticBluffs || [];
+    if (ids(store.state.players.lunaticBluffs) !== ids(lunaticBluffs)) {
+      store.commit("players/setLunaticBluff");
+      lunaticBluffs.forEach((role, index) =>
+        store.commit("players/setLunaticBluff", { index, role: findRole(role) })
       );
     }
     const fabled = snap.fabled || [];
