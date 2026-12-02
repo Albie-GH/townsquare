@@ -39,12 +39,14 @@ start "3 - App" cmd /k "npm run serve"
 
 rem Give the app a moment before opening the tunnel
 timeout /t 5 /nobreak >nul
-start "4 - Tunnel" cmd /k ""%CF%" tunnel --url http://localhost:8080"
+rem The tunnel window retries until Cloudflare gives it a link, then opens the link
+rem in your default browser (see tunnel.ps1).
+start "4 - Tunnel" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tunnel.ps1" -Cf "%CF%"
 
 echo.
 echo All four windows are open.
-echo Wait until window 3 says the app is running, then look in window 4
-echo for the https://something.trycloudflare.com link and share that.
+echo Window 4 keeps retrying until Cloudflare gives it a link, then opens the
+echo https://something.trycloudflare.com link in your browser. Share that link.
 echo Close the four windows to stop everything.
 echo.
 pause

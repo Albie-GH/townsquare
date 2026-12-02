@@ -70,6 +70,15 @@
     >
       {{ voice.allMuted ? "Unmute all" : "Mute all" }}
     </div>
+    <!-- Players and spectators, under the Storyteller's token: write to the Storytellers -->
+    <div
+      class="button st-muteall st-message"
+      v-if="canMessage"
+      @click="openMessages"
+    >
+      Message
+      <b class="dm-badge" v-if="dmUnread">{{ dmUnread }}</b>
+    </div>
     <!-- Storytellers, under the other Storyteller's token: both go quiet everywhere
          and only talk to each other over the line -->
     <div
@@ -160,6 +169,15 @@ export default {
     isSelf() {
       if (this.cohost) return this.voice.isCoHost;
       return !this.session.isSpectator && !this.session.isCoHost;
+    },
+    // players and spectators message the Storytellers from the Storyteller's token
+    canMessage() {
+      return (
+        !this.cohost && this.voice.joined && !this.voice.isHost && !!this.hostId
+      );
+    },
+    dmUnread() {
+      return this.voice.dmUnread[this.session.playerId] || 0;
     },
     // everyone else can adjust how loud this Storyteller is for them
     canAdjust() {
@@ -285,6 +303,11 @@ export default {
     document.removeEventListener("pointerdown", this.closeIfOutside, true);
   },
   methods: {
+    openMessages() {
+      if (!this.$store.state.modals.messages) {
+        this.$store.commit("toggleModal", "messages");
+      }
+    },
     closeIfOutside(event) {
       if (!this.isMenuOpen && !this.isTokenMenuOpen) return;
       if (this.$el.contains(event.target)) return;
@@ -644,6 +667,10 @@ export default {
       cursor: default;
       pointer-events: none;
     }
+  }
+
+  .st-message {
+    position: relative;
   }
 
   .st-muteall {

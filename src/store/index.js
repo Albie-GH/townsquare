@@ -112,6 +112,7 @@ export default new Vuex.Store({
       edition: false,
       fabled: false,
       gameState: false,
+      messages: false,
       nightOrder: false,
       notepad: false,
       reference: false,

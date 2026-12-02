@@ -20,9 +20,24 @@ function getGame(room) {
     // cohost: playerId of the co-Storyteller (kept if they reload)
     // lineMuted: Storytellers muted on the always-open line between the two Storytellers
     // urgent: both Storytellers muted everywhere, talking only over their line
-    games.set(room, { phase: "day", timerEnd: 0, timer: null, chats: [], reqs: new Map(), seq: 0, muted: new Set(), exempt: new Set(), cohost: "", cohostName: "", lineMuted: new Set(), urgent: false, stDead: false });
+    games.set(room, { phase: "day", timerEnd: 0, timer: null, chats: [], reqs: new Map(), seq: 0, muted: new Set(), exempt: new Set(), cohost: "", cohostName: "", lineMuted: new Set(), urgent: false, stDead: false, dms: new Map() });
   }
   return games.get(room);
+}
+// Direct messages between each player / spectator and the Storytellers.
+// game.dms: playerId -> [{ id, pid, from, fromSt, name, text, ts }] (pid: whose thread)
+const MAX_DMS_PER_THREAD = 200;
+const MAX_DM_LENGTH = 1000;
+// what one person may read: Storytellers every thread, everyone else their own
+function dmsFor(game, member) {
+  const out = {};
+  if (!member || !member.playerId) return out;
+  if (isSt(game, member)) {
+    for (const [pid, list] of game.dms) out[pid] = list;
+  } else if (game.dms.has(member.playerId)) {
+    out[member.playerId] = game.dms.get(member.playerId);
+  }
+  return out;
 }
 function chatActive(game) {
   return game.timerEnd > Date.now();
@@ -275,7 +290,8 @@ wss.on("connection", ws => {
         cohost: { playerId: game.cohost, name: game.cohostName },
         lineMuted: [...game.lineMuted],
         urgent: game.urgent,
-        stDead: game.stDead
+        stDead: game.stDead,
+        dms: dmsFor(game, members.get(id))
       }));
       for (const [pid, p] of members) {
         if (pid !== id) p.ws.send(JSON.stringify({ type: "peer-joined", id, name, playerId, isHost }));
@@ -779,6 +795,36 @@ wss.on("connection", ws => {
         const playerId = String(msg.playerId || "").slice(0, 40);
         for (const p of members.values()) p.ws.send(JSON.stringify({ type: "lower-hand", playerId }));
       }
+    }
+
+    if (msg.type === "dm" && room) {
+      // a player / spectator writes to the Storytellers, or a Storyteller to one of them
+      const members = rooms.get(room);
+      const me = members && members.get(id);
+      const game = getGame(room);
+      if (!me || !me.playerId) return;
+      const text = String(msg.text || "").trim().slice(0, MAX_DM_LENGTH);
+      if (!text) return;
+      const st = isSt(game, me);
+      const pid = st ? String(msg.to || "").slice(0, 40) : me.playerId;
+      if (!pid || isStId(room, game, pid)) return;
+      const dm = { id: ++game.seq, pid, from: me.playerId, fromSt: st, name: me.name, text, ts: Date.now() };
+      const list = game.dms.get(pid) || [];
+      list.push(dm);
+      if (list.length > MAX_DMS_PER_THREAD) list.splice(0, list.length - MAX_DMS_PER_THREAD);
+      game.dms.set(pid, list);
+      // every Storyteller sees every thread; the player sees theirs (on all their tabs)
+      const text2 = JSON.stringify({ type: "dm", dm });
+      for (const p of members.values()) {
+        if (isSt(game, p) || p.playerId === pid) p.ws.send(text2);
+      }
+    }
+
+    if (msg.type === "dm-history" && room) {
+      // after becoming (or no longer being) the co-Storyteller: the threads you may read now
+      const members = rooms.get(room);
+      const me = members && members.get(id);
+      if (me) ws.send(JSON.stringify({ type: "dm-history", dms: dmsFor(getGame(room), me) }));
     }
 
     if (msg.type === "rename" && room) {

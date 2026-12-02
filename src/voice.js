@@ -134,6 +134,10 @@ class VoiceChat {
       incoming: [], // requests waiting for your answer
       notice: null, // latest status of a request you made
       toasts: [], // short "who came into which room" notices, each gone after a few seconds
+      dms: {}, // direct messages: playerId (whose thread) -> [{ id, from, fromSt, name, text, ts }]
+      dmUnread: {}, // playerId (whose thread) -> messages not read yet
+      dmOpen: false, // the Messages window is open
+      dmTab: "", // Storytellers: whose thread is showing in it
       rnnoise: true, // RNNoise noise suppression, always on
       rnnoiseStatus: "off", // off | loading | waiting | on | unsupported | error
       browserNs: true, // also use the browser's own noise filter, always on
@@ -590,12 +594,55 @@ class VoiceChat {
     if (joined.length) this._toast({ kind: "joined", who: joined, ...room });
   }
 
+  dismissToast(id) {
+    this.state.toasts = this.state.toasts.filter(x => x.id !== id);
+  }
+
   _toast(toast) {
     const t = { id: ++this._toastSeq, ...toast };
     this.state.toasts = [...this.state.toasts, t].slice(-4);
     setTimeout(() => {
       this.state.toasts = this.state.toasts.filter(x => x.id !== t.id);
     }, 6000);
+  }
+
+  // ---- direct messages with the Storytellers ----
+
+  // players: to the Storytellers (to is ignored); Storytellers: to that player
+  sendDm(text, to) {
+    const clean = String(text || "").trim();
+    if (!clean) return;
+    this._send({ type: "dm", text: clean, to: to || "" });
+  }
+
+  // the thread showing in the Messages window has been read
+  markDmRead(pid) {
+    if (!pid || !this.state.dmUnread[pid]) return;
+    const unread = { ...this.state.dmUnread };
+    delete unread[pid];
+    this.state.dmUnread = unread;
+  }
+
+  // the thread you'd be looking at if the window is open
+  _dmShowing() {
+    if (!this.state.dmOpen) return "";
+    return this.state.isHost ? this.state.dmTab : this._playerId;
+  }
+
+  _onDm(dm) {
+    if (!dm || !dm.pid) return;
+    const list = [...(this.state.dms[dm.pid] || []), dm].slice(-200);
+    this.state.dms = { ...this.state.dms, [dm.pid]: list };
+    if (dm.from === this._playerId) return;
+    // the other Storyteller writing to a player: in the thread, but not "new" for you
+    if (dm.fromSt && this.state.isHost) return;
+    if (this._dmShowing() === dm.pid) return;
+    this.state.dmUnread = {
+      ...this.state.dmUnread,
+      [dm.pid]: (this.state.dmUnread[dm.pid] || 0) + 1
+    };
+    playSound("call");
+    this._toast({ kind: "dm", pid: dm.pid, who: [dm.from], fromSt: dm.fromSt, stName: dm.name });
   }
 
   // Storyteller only: send the three demon bluffs to the demon's Other Characters tray
@@ -958,6 +1005,8 @@ class VoiceChat {
       this.state.isCoHost = me;
       this.state.isHost = me;
       if (this.onCohost) this.onCohost(me);
+      // the threads you may read change with it
+      this._send({ type: "dm-history" });
     }
     this._applyMic();
     this._syncAllAudio();
@@ -1102,6 +1151,8 @@ class VoiceChat {
     } else if (msg.type === "welcome") {
       this.state.joined = true;
       this._retries = 0; // connected again, so a later drop gets fresh retries
+      this.state.dms = msg.dms || {};
+      this.state.dmUnread = {};
       this.state.reconnecting = false;
       this.state.phase = msg.phase || "day";
       this._serverPhase = this.state.phase;
@@ -1178,6 +1229,11 @@ class VoiceChat {
       // 5 seconds before the timer runs out)
       if (msg.closing) playSound("bell");
       this._setTimer(msg.left || 0);
+    } else if (msg.type === "dm") {
+      this._onDm(msg.dm);
+    } else if (msg.type === "dm-history") {
+      this.state.dms = msg.dms || {};
+      this.state.dmUnread = {};
     } else if (msg.type === "bluffs") {
       if (this.onBluffs) this.onBluffs(msg.roles || []);
       this.state.bluffsPulse++;
@@ -1772,6 +1828,8 @@ class VoiceChat {
     this.state.incoming = [];
     this.state.notice = null;
     this.state.toasts = [];
+    this.state.dms = {};
+    this.state.dmUnread = {};
     this._handKey = "";
     this.state.rnnoiseStatus = "off";
     this.state.error = error || "";

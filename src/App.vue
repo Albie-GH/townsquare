@@ -35,6 +35,7 @@
     <VoteHistoryModal />
     <GameStateModal />
     <NotepadModal />
+    <MessagesModal />
     <NameModal />
     <SheetsMenu />
     <Gradients />
@@ -60,6 +61,7 @@ import VoteHistoryModal from "@/components/modals/VoteHistoryModal";
 import GameStateModal from "@/components/modals/GameStateModal";
 import voice from "./voice";
 import NotepadModal from "@/components/modals/NotepadModal";
+import MessagesModal from "@/components/modals/MessagesModal";
 import NameModal from "@/components/modals/NameModal";
 import { setSoundsMuted } from "./sounds";
 import SheetsMenu from "@/components/SheetsMenu";
@@ -68,6 +70,7 @@ export default {
   components: {
     GameStateModal,
     NotepadModal,
+    MessagesModal,
     NameModal,
     SheetsMenu,
     VoteHistoryModal,
@@ -145,6 +148,10 @@ export default {
           break;
         case "n":
           this.$store.commit("toggleModal", "notepad");
+          break;
+        case "t":
+          // messages with the Storytellers (Storytellers: with everyone)
+          if (voice.state.joined) this.$store.commit("toggleModal", "messages");
           break;
         case "m":
           // your mic wherever you are: your private chat, or the Town Square

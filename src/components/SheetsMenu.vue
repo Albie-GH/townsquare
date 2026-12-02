@@ -46,6 +46,17 @@
         <span>Notepad</span>
         <em>[N]</em>
       </li>
+      <!-- Storytellers: messages with every player and spectator -->
+      <li
+        v-if="voice.joined && voice.isHost"
+        @click="toggleModal('messages')"
+        :class="{ active: modals.messages }"
+      >
+        <font-awesome-icon icon="comments" />
+        <span>Messages</span>
+        <em>[T]</em>
+        <b class="dm-badge" v-if="dmUnread">{{ dmUnread }}</b>
+      </li>
     </ul>
   </div>
 </template>
@@ -62,6 +73,10 @@ export default {
     ...mapState(["modals", "session"]),
     me() {
       return this.session.playerId;
+    },
+    // messages not read yet, across every thread
+    dmUnread() {
+      return Object.values(this.voice.dmUnread).reduce((a, n) => a + n, 0);
     },
     myChat() {
       return voice.chatOf(this.me);

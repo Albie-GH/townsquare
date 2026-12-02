@@ -28,9 +28,18 @@
     </div>
     <div class="prompt notice" v-else-if="noticeText">{{ noticeText }}</div>
     <!-- people coming into rooms -->
-    <div class="prompt notice toast" v-for="t in voice.toasts" :key="'t' + t.id">
-      {{ toastText(t) }}
-    </div>
+    <template v-for="t in voice.toasts">
+      <!-- a new direct message: open it from here -->
+      <div class="prompt toast" v-if="t.kind === 'dm'" :key="'t' + t.id">
+        <div class="text">{{ toastText(t) }}</div>
+        <div class="buttons">
+          <div class="button townsfolk" @click="openDm(t)">Open</div>
+        </div>
+      </div>
+      <div class="prompt notice toast" v-else :key="'t' + t.id">
+        {{ toastText(t) }}
+      </div>
+    </template>
     <div class="prompt" v-for="req in voice.incoming" :key="req.id">
       <div class="text">{{ text(req) }}</div>
       <div class="buttons">
@@ -131,6 +140,11 @@ export default {
         names.length > 1
           ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1]
           : names[0] || "";
+      if (t.kind === "dm") {
+        return t.fromSt
+          ? `New message from ${t.stName || "the Storyteller"}`
+          : `New message from ${list}`;
+      }
       const room = this.roomName(t);
       if (t.kind === "pulled") {
         return `The Storyteller brought you into ${room}`;
@@ -162,6 +176,13 @@ export default {
         return `${req.name || who} wants to be your co-Storyteller`;
       }
       return `${who} wants to chat privately`;
+    },
+    openDm(t) {
+      voice.dismissToast(t.id);
+      if (this.voice.isHost) voice.state.dmTab = t.pid;
+      if (!this.$store.state.modals.messages) {
+        this.$store.commit("toggleModal", "messages");
+      }
     },
     endWhisper() {
       if (this.voice.isHost) voice.endWhisper();
