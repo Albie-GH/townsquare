@@ -956,18 +956,33 @@ export default store => {
     seats.forEach((seat, index) => {
       const player = players[index];
       if (!player || !seat) return;
+      // the real character goes on the seat; a seat without one keeps your own guess
       const sent = seat.role;
       const role = sent
         ? store.state.roles.get(sent.id) ||
           store.getters.rolesJSONbyId.get(sent.id) ||
-          (sent.isCustom ? sent : {})
-        : {};
-      store.commit("players/update", { player, property: "role", value: role });
-      store.commit("players/update", {
-        player,
-        property: "reminders",
-        value: seat.reminders || []
+          (sent.isCustom ? sent : null)
+        : null;
+      if (role) {
+        store.commit("players/update", { player, property: "role", value: role });
+      }
+      // the Storyteller's reminders are added to your own. One you already have
+      // isn't added again, so sending the Grimoire twice doesn't double them up.
+      const mine = [...(player.reminders || [])];
+      const unmatched = [...mine];
+      const added = [];
+      (seat.reminders || []).forEach(r => {
+        const i = unmatched.findIndex(m => m.role === r.role && m.name === r.name);
+        if (i >= 0) unmatched.splice(i, 1);
+        else added.push(r);
       });
+      if (added.length) {
+        store.commit("players/update", {
+          player,
+          property: "reminders",
+          value: [...mine, ...added]
+        });
+      }
     });
   };
 
