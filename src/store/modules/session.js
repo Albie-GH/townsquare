@@ -29,7 +29,9 @@ const state = () => ({
   voteHistory: [],
   markedPlayer: -1,
   isVoteHistoryAllowed: false,
-  isRolesDistributed: false
+  isRolesDistributed: false,
+  quizStreak: 0, // your own Character Quiz streak
+  streaks: {} // everyone's quiz streaks, by playerId
 });
 
 const getters = {};
@@ -58,6 +60,14 @@ const mutations = {
   // a seated player renames themselves (sent to the Storyteller, see socket.js)
   renameSelf() {},
   distributeRoles: set("isRolesDistributed"),
+  // your own quiz streak (sent to everyone, see socket.js)
+  setQuizStreak: set("quizStreak"),
+  // someone else's streak, or all of them at once from the Storyteller
+  setStreak(state, { playerId, streak }) {
+    if (!playerId) return;
+    state.streaks = { ...state.streaks, [playerId]: streak };
+  },
+  setStreaks: set("streaks"),
   setSessionId(state, sessionId) {
     state.sessionId = sessionId
       .toLocaleLowerCase()

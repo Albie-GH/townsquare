@@ -124,6 +124,8 @@ class LiveSession {
     } else {
       this.sendGamestate();
     }
+    // let everyone see your quiz streak again after (re)joining
+    if (this._store.state.session.quizStreak) this.sendStreak();
     this._ping();
   }
 
@@ -156,7 +158,8 @@ class LiveSession {
       console.log("unsupported socket message", data);
     }
     // the co-Storyteller's Grimoire comes straight from the Storyteller instead
-    if (this._coHost && command !== "ping") return;
+    // (quiz streaks still come from everyone)
+    if (this._coHost && command !== "ping" && command !== "streak") return;
     switch (command) {
       case "getGamestate":
         this.sendGamestate(params);
@@ -244,6 +247,9 @@ class LiveSession {
       case "playerName":
         this._updateOwnName(params);
         break;
+      case "streak":
+        this._updateStreak(params);
+        break;
     }
   }
 
@@ -327,6 +333,7 @@ class LiveSession {
         isVoteInProgress: session.isVoteInProgress,
         markedPlayer: session.markedPlayer,
         fabled: fabled.map(f => (f.isCustom ? f : { id: f.id })),
+        streaks: this._allStreaks(),
         ...(session.nomination ? { votes: session.votes } : {})
       });
     }
@@ -350,7 +357,8 @@ class LiveSession {
       lockedVote,
       isVoteInProgress,
       markedPlayer,
-      fabled
+      fabled,
+      streaks
     } = data;
     const players = this._store.state.players.players;
     // adjust number of players
@@ -405,10 +413,46 @@ class LiveSession {
         isVoteInProgress
       });
       this._store.commit("session/setMarkedPlayer", markedPlayer);
+      if (streaks) this._store.commit("session/setStreaks", streaks);
       this._store.commit("players/setFabled", {
         fabled: fabled.map(f => this._store.state.fabled.get(f.id) || f)
       });
     }
+  }
+
+  /**
+   * Tell everyone your Character Quiz streak.
+   */
+  sendStreak() {
+    const { playerId, quizStreak } = this._store.state.session;
+    if (!playerId) return;
+    this._send("streak", [playerId, quizStreak || 0]);
+  }
+
+  /**
+   * Someone's quiz streak changed.
+   * @param playerId
+   * @param streak
+   * @private
+   */
+  _updateStreak([playerId, streak] = []) {
+    if (!playerId || playerId === this._store.state.session.playerId) return;
+    const value = Math.max(0, Math.floor(Number(streak) || 0));
+    this._store.commit("session/setStreak", { playerId, streak: value });
+  }
+
+  /**
+   * Everyone's streaks (including your own), for someone joining.
+   * @private
+   */
+  _allStreaks() {
+    const { streaks, playerId, quizStreak } = this._store.state.session;
+    const all = {};
+    Object.keys(streaks).forEach(id => {
+      if (streaks[id]) all[id] = streaks[id];
+    });
+    if (playerId && quizStreak) all[playerId] = quizStreak;
+    return all;
   }
 
   /**
@@ -1256,6 +1300,9 @@ export default store => {
         break;
       case "session/renameSelf":
         session.sendOwnName(payload);
+        break;
+      case "session/setQuizStreak":
+        session.sendStreak();
         break;
       case "session/distributeRoles":
         if (payload) {

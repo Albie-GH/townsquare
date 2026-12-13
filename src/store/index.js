@@ -115,6 +115,7 @@ export default new Vuex.Store({
       messages: false,
       nightOrder: false,
       notepad: false,
+      quiz: false,
       reference: false,
       reminder: false,
       role: false,

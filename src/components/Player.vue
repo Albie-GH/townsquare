@@ -171,6 +171,12 @@
         <span :class="{ empty: !player.name }">{{
           player.name || "[empty]"
         }}</span>
+        <b
+          class="streak-badge"
+          v-if="streak"
+          :title="`Character Quiz streak: ${streak}`"
+          >x{{ streak }}</b
+        >
         <font-awesome-icon icon="venus-mars" v-if="player.pronouns" />
         <div class="pronouns" v-if="player.pronouns">
           <span>{{ player.pronouns }}</span>
@@ -416,6 +422,13 @@ export default {
     ...mapState("players", ["players", "bluffs", "lunaticBluffs"]),
     ...mapState(["grimoire", "session"]),
     ...mapGetters({ nightOrder: "players/nightOrder" }),
+    // this seat's Character Quiz streak (your own comes straight from you)
+    streak() {
+      const id = this.player.id;
+      if (!id) return 0;
+      if (id === this.session.playerId) return this.session.quizStreak || 0;
+      return this.session.streaks[id] || 0;
+    },
     index: function() {
       return this.players.indexOf(this.player);
     },
@@ -1541,6 +1554,24 @@ li.move:not(.from) .player .overlay svg.move {
 
 .player.dead > .name {
   opacity: 0.5;
+}
+
+/***** Character Quiz streak, on the nameplate's corner *****/
+.player > .name .streak-badge {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #d4a017;
+  color: black;
+  border: 2px solid black;
+  font-size: 70%;
+  line-height: 140%;
+  font-weight: bold;
+  box-shadow: 0 0 4px black;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .player > .name span.empty {

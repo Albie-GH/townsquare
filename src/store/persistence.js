@@ -95,6 +95,9 @@ module.exports = store => {
   if (game.getItem("playerId")) {
     store.commit("session/setPlayerId", game.getItem("playerId"));
   }
+  if (game.getItem("quizStreak")) {
+    store.commit("session/setQuizStreak", Number(game.getItem("quizStreak")) || 0);
+  }
   if (game.getItem("session") && !window.location.hash.substr(1)) {
     const [spectator, sessionId] = JSON.parse(game.getItem("session"));
     store.commit("session/setSpectator", spectator);
@@ -207,6 +210,13 @@ module.exports = store => {
           );
         } else {
           game.removeItem("session");
+        }
+        break;
+      case "session/setQuizStreak":
+        if (payload) {
+          game.setItem("quizStreak", payload);
+        } else {
+          game.removeItem("quizStreak");
         }
         break;
       case "session/setPlayerId":

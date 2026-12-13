@@ -36,6 +36,7 @@
     <GameStateModal />
     <NotepadModal />
     <MessagesModal />
+    <QuizModal />
     <NameModal />
     <SheetsMenu />
     <Gradients />
@@ -62,6 +63,7 @@ import GameStateModal from "@/components/modals/GameStateModal";
 import voice from "./voice";
 import NotepadModal from "@/components/modals/NotepadModal";
 import MessagesModal from "@/components/modals/MessagesModal";
+import QuizModal from "@/components/modals/QuizModal";
 import NameModal from "@/components/modals/NameModal";
 import { setSoundsMuted } from "./sounds";
 import SheetsMenu from "@/components/SheetsMenu";
@@ -71,6 +73,7 @@ export default {
     GameStateModal,
     NotepadModal,
     MessagesModal,
+    QuizModal,
     NameModal,
     SheetsMenu,
     VoteHistoryModal,

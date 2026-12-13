@@ -84,6 +84,12 @@
         <li></li>
       </ul>
     </div>
+
+    <div class="quiz-start">
+      <div class="button townsfolk" @click="toggleModal('quiz')">
+        <font-awesome-icon icon="question" /> Start Quiz
+      </div>
+    </div>
   </Modal>
 </template>
 
@@ -291,6 +297,15 @@ ul {
     .ability {
       font-size: 70%;
     }
+  }
+}
+
+.quiz-start {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 0;
+  .button {
+    margin: 0;
   }
 }
 
