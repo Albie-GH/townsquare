@@ -14,13 +14,12 @@
       >
         <span
           class="icon"
+          :class="{ art: !(reminder.image && grimoire.isImageOptIn) }"
           :style="{
             backgroundImage: `url(${
               reminder.image && grimoire.isImageOptIn
                 ? reminder.image
-                : require('../../assets/icons/' +
-                    (reminder.imageAlt || reminder.role) +
-                    '.png')
+                : roleIcon({ id: reminder.role, imageAlt: reminder.imageAlt })
             })`
           }"
         ></span>
@@ -33,6 +32,7 @@
 <script>
 import Modal from "./Modal";
 import { mapMutations, mapState } from "vuex";
+import { roleIcon } from "../../icons";
 
 /**
  * Helper function that maps a reminder name with a role-based object that provides necessary visual data.
@@ -91,6 +91,7 @@ export default {
     ...mapState("players", ["players"])
   },
   methods: {
+    roleIcon,
     addReminder(reminder) {
       const player = this.$store.state.players.players[this.playerIndex];
       let value;
@@ -141,6 +142,11 @@ ul.reminders .reminder {
     background-size: 100%;
     background-position: center center;
     background-repeat: no-repeat;
+    // the built-in character art has more room around it
+    &.art {
+      background-size: 80%;
+      background-position: center 0;
+    }
   }
 
   .text {

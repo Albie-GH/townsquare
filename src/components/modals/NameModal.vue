@@ -2,13 +2,13 @@
   <!-- "Enter player name": asked when you join voice (or take a seat without a name).
        It can't be closed: you have to enter a name and accept. -->
   <Modal class="name-modal" v-if="namePrompt.open" :closable="false">
-    <h3>Enter player name</h3>
+    <h3>{{ namePrompt.title }}</h3>
     <form @submit.prevent="submit">
       <input
         ref="input"
         v-model="value"
         maxlength="30"
-        placeholder="Your name"
+:placeholder="namePrompt.placeholder"
         @keyup.stop
       />
       <div class="buttons">

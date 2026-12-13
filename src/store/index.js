@@ -222,10 +222,11 @@ export default new Vuex.Store({
           if (rolesJSONbyId.get(role.id)) return role;
           role.imageAlt = // map team to generic icon
             {
-              townsfolk: "good",
+              townsfolk: "townsfolk",
               outsider: "outsider",
               minion: "minion",
-              demon: "evil",
+              demon: "demon",
+              traveler: "traveller",
               fabled: "fabled"
             }[role.team] || "custom";
           role.firstNight = Math.abs(role.firstNight);

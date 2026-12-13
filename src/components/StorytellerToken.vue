@@ -61,14 +61,25 @@
         </div>
       </div>
     </div>
-    <!-- Storytellers, under their own token: mute / unmute every player -->
-    <div
-      class="button st-muteall"
-      v-if="isSelf && voice.joined"
-      :class="{ demon: voice.allMuted, townsfolk: !voice.allMuted }"
-      @click="toggleMuteAll"
-    >
-      {{ voice.allMuted ? "Unmute all" : "Mute all" }}
+    <!-- Storytellers, under their own token: mute / unmute everyone, or only
+         the players and spectators -->
+    <div class="st-mute-row" v-if="isSelf && voice.joined">
+      <div
+        class="button st-muteall"
+        :class="{ demon: allMutedSt, townsfolk: !allMutedSt }"
+        title="Mute everyone, Storytellers included"
+        @click="toggleMuteAll"
+      >
+        {{ allMutedSt ? "Unmute all" : "Mute all" }}
+      </div>
+      <div
+        class="button st-muteall"
+        :class="{ demon: playersOnlyMuted, townsfolk: !playersOnlyMuted }"
+        title="Mute the players and spectators; the Storytellers stay live"
+        @click="toggleMutePlayers"
+      >
+        {{ playersOnlyMuted ? "Unmute players" : "Mute players" }}
+      </div>
     </div>
     <!-- Players and spectators, under the Storyteller's token: write to the Storytellers -->
     <div
@@ -159,6 +170,14 @@ export default {
     };
   },
   computed: {
+    // "Mute all" is on (Storytellers muted too)
+    allMutedSt() {
+      return this.voice.allMuted && this.voice.allMutedSt;
+    },
+    // "Mute players" is on (Storytellers live)
+    playersOnlyMuted() {
+      return this.voice.allMuted && !this.voice.allMutedSt;
+    },
     ...mapState(["session"]),
     ...mapState("players", ["players"]),
     // playerId of the Storyteller this token belongs to
@@ -375,8 +394,12 @@ export default {
     toggleMic() {
       voice.toggleTsMic();
     },
+    // Mute all and Mute players switch between each other while one is on
     toggleMuteAll() {
-      voice.setAllMuted(!this.voice.allMuted);
+      voice.setAllMuted(!this.allMutedSt, true);
+    },
+    toggleMutePlayers() {
+      voice.setAllMuted(!this.playersOnlyMuted, false);
     },
     setVolume(event) {
       voice.setVolume(this.hostId, parseInt(event.target.value, 10));
@@ -679,6 +702,22 @@ export default {
     margin: 6px 0 0 -10%;
     text-align: center;
     font-size: 80%;
+  }
+
+  // Mute all and Mute players side by side
+  .st-mute-row {
+    display: flex;
+    gap: 4px;
+    width: 150%;
+    margin: 6px 0 0 -25%;
+    .st-muteall {
+      flex: 1 1 0;
+      width: auto;
+      margin: 0;
+      padding-left: 4px;
+      padding-right: 4px;
+      white-space: nowrap;
+    }
   }
 
   // amber, glowing while it is on

@@ -3,11 +3,12 @@
     <span
       class="icon"
       v-if="role.id"
+      :class="{ art: !(role.image && grimoire.isImageOptIn) }"
       :style="{
         backgroundImage: `url(${
           role.image && grimoire.isImageOptIn
             ? role.image
-            : require('../assets/icons/' + (role.imageAlt || role.id) + '.png')
+            : roleIcon(role, alignment)
         })`
       }"
     ></span>
@@ -48,6 +49,7 @@
 
 <script>
 import { mapState } from "vuex";
+import { roleIcon } from "../icons";
 
 export default {
   name: "Token",
@@ -55,6 +57,11 @@ export default {
     role: {
       type: Object,
       default: () => ({})
+    },
+    // "good" or "evil" picks that version of the icon; "" is the character's own
+    alignment: {
+      type: String,
+      default: ""
     }
   },
   computed: {
@@ -73,6 +80,7 @@ export default {
     nameToFontSize: name => (name && name.length > 10 ? "90%" : "110%")
   },
   methods: {
+    roleIcon,
     setRole() {
       this.$emit("set-role");
     }
@@ -117,6 +125,12 @@ export default {
     width: 100%;
     height: 100%;
     margin-top: 3%;
+  }
+  // the built-in art is centred in its square with more room around it:
+  // scaled and lifted to sit above the name like the old icons
+  .icon.art {
+    background-size: 80%;
+    background-position: center 0;
   }
 
   span {

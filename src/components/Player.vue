@@ -66,6 +66,7 @@
 
       <Token
         :role="player.role"
+        :alignment="player.alignment || ''"
         @set-role="onTokenClick"
       />
       <!-- you're in town: which room this player is off in (below the shroud) -->
@@ -79,11 +80,13 @@
         <Token
           class="reveal-face role"
           :role="roleFaceRole || {}"
+          :alignment="revealSide"
           @set-role="onTokenClick"
         />
         <Token
           class="reveal-face twist"
           :role="twistRole || {}"
+          :alignment="revealSide"
           @set-role="onTokenClick"
         />
       </template>
@@ -200,18 +203,6 @@
       <transition name="fold">
         <ul class="menu token-menu" v-if="isTokenMenuOpen">
           <template v-if="!session.isSpectator">
-            <li @click="addRoleIcon">
-              <font-awesome-icon icon="theater-masks" />Select role
-            </li>
-            <li @click="sendBluffs(bluffs)" v-if="canSendBluffs">
-              <font-awesome-icon icon="theater-masks" />Send Demon Bluffs
-            </li>
-            <li @click="sendBluffs(lunaticBluffs)" v-if="canSendLunaticBluffs">
-              <font-awesome-icon icon="theater-masks" />Send Lunatic Bluffs
-            </li>
-            <li @click="sendGrimoire" v-if="canSendGrimoire">
-              <font-awesome-icon icon="book-open" />Send Grimoire
-            </li>
             <li @click="startWhisper" v-if="canWhisper">
               <font-awesome-icon icon="comments" />{{
                 myPrivateRoom ? "Add to Storyteller Room" : "Private chat"
@@ -222,6 +213,29 @@
             </li>
             <li @click="removeFromRoom" v-if="canRemoveFromRoom">
               <font-awesome-icon icon="sign-out-alt" />Remove from Storyteller Room
+            </li>
+            <li class="spacer" v-if="canWhisper || canRemoveFromRoom"></li>
+            <li @click="addRoleIcon">
+              <font-awesome-icon icon="theater-masks" />Select role
+            </li>
+            <li
+              v-for="side in alignmentChoices"
+              :key="side"
+              @click="setAlignment(side)"
+            >
+              <font-awesome-icon icon="yin-yang" />Make {{ side === "good" ? "Good" : "Evil" }}
+            </li>
+            <li @click="sendRole" v-if="canSendRole">
+              <font-awesome-icon icon="theater-masks" />Send Role
+            </li>
+            <li @click="sendBluffs(bluffs)" v-if="canSendBluffs">
+              <font-awesome-icon icon="theater-masks" />Send Demon Bluffs
+            </li>
+            <li @click="sendBluffs(lunaticBluffs)" v-if="canSendLunaticBluffs">
+              <font-awesome-icon icon="theater-masks" />Send Lunatic Bluffs
+            </li>
+            <li @click="sendGrimoire" v-if="canSendGrimoire">
+              <font-awesome-icon icon="book-open" />Send Grimoire
             </li>
             <li @click="lowerHand" v-if="handUp">
               <font-awesome-icon icon="hand-paper" />Lower hand
@@ -377,13 +391,12 @@
       >
         <span
           class="icon"
+          :class="{ art: !(reminder.image && grimoire.isImageOptIn) }"
           :style="{
             backgroundImage: `url(${
               reminder.image && grimoire.isImageOptIn
                 ? reminder.image
-                : require('../assets/icons/' +
-                    (reminder.imageAlt || reminder.role) +
-                    '.png')
+                : roleIcon({ id: reminder.role, imageAlt: reminder.imageAlt })
             })`
           }"
         ></span>
@@ -400,6 +413,7 @@
 <script>
 import Token from "./Token";
 import { mapGetters, mapState } from "vuex";
+import { roleIcon, defaultAlignment } from "../icons";
 import voice from "../voice";
 
 // characters that get to see the Grimoire (add "widow" etc. here)
@@ -422,6 +436,23 @@ export default {
     ...mapState("players", ["players", "bluffs", "lunaticBluffs"]),
     ...mapState(["grimoire", "session"]),
     ...mapGetters({ nightOrder: "players/nightOrder" }),
+    // Storyteller: a seated player with a character on their token
+    canSendRole() {
+      return (
+        !this.session.isSpectator &&
+        !!this.session.sessionId &&
+        !!this.player.id &&
+        !!(this.player.role && this.player.role.id)
+      );
+    },
+    // Storyteller: the sides this seat's character can be switched to
+    alignmentChoices() {
+      if (this.session.isSpectator) return [];
+      const role = this.player.role || {};
+      if (!role.id || role.team === "fabled") return [];
+      const current = this.player.alignment || defaultAlignment(role);
+      return ["good", "evil"].filter(side => side !== current);
+    },
     // this seat's Character Quiz streak (your own comes straight from you)
     streak() {
       const id = this.player.id;
@@ -546,6 +577,10 @@ export default {
       const id = this.player.revealed;
       if (id && !this.isTwist) return this.roleById(id);
       return this.revealFrom;
+    },
+    // the good / evil version the reveal shows (the player's side when revealed)
+    revealSide: function() {
+      return this.player.revealed ? this.player.revealedAlignment || "" : "";
     },
     // the second turn's side: the Drunk or the Lunatic
     twistRole: function() {
@@ -732,6 +767,7 @@ export default {
     document.removeEventListener("pointerdown", this.closeIfOutside, true);
   },
   methods: {
+    roleIcon,
     closeIfOutside(event) {
       if (!this.isMenuOpen && !this.isTokenMenuOpen && !this.isDeathMenuOpen) return;
       if (this.$el.contains(event.target)) return;
@@ -818,6 +854,17 @@ export default {
       const reminders = [...this.player.reminders];
       reminders.splice(this.player.reminders.indexOf(reminder), 1);
       this.updatePlayer("reminders", reminders, true);
+    },
+    // Storyteller: send this token (character and good/evil version) to its player
+    sendRole() {
+      this.isTokenMenuOpen = false;
+      this.$store.commit("session/sendRole", this.index);
+    },
+    // back to the character's own side is stored as "" (the default)
+    setAlignment(side) {
+      this.isTokenMenuOpen = false;
+      const value = side === defaultAlignment(this.player.role) ? "" : side;
+      this.updatePlayer("alignment", value);
     },
     updatePlayer(property, value, closeMenu = false) {
       if (
@@ -921,6 +968,7 @@ export default {
       const seats = this.players.map(p => ({
         role:
           p.role && p.role.id ? (p.role.isCustom ? p.role : { id: p.role.id }) : null,
+        alignment: (p.role && p.role.id && p.alignment) || "",
         reminders: (p.reminders || []).map(r => ({
           role: r.role,
           name: r.name,
@@ -932,6 +980,11 @@ export default {
     },
     reveal(roleId) {
       this.isTokenMenuOpen = false;
+      // the side goes first, so the card turns over already showing it
+      const side = (this.player.role && this.player.role.id && this.player.alignment) || "";
+      if ((this.player.revealedAlignment || "") !== side) {
+        this.updatePlayer("revealedAlignment", side);
+      }
       this.updatePlayer("revealed", roleId);
     },
     roleById(id) {
@@ -1834,6 +1887,15 @@ li.move:not(.from) .player .overlay svg.move {
     color: red;
   }
 
+  // a thin line between groups of options
+  li.spacer {
+    height: 0;
+    margin: 4px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.3);
+    cursor: default;
+    pointer-events: none;
+  }
+
   li.disabled {
     cursor: not-allowed;
     opacity: 0.5;
@@ -1919,6 +1981,10 @@ li.move:not(.from) .player .overlay svg.move {
     background-repeat: no-repeat;
     background-image: url("../assets/icons/plus.png");
     transition: opacity 200ms;
+  }
+  // the built-in character art has more room around it
+  .icon.art {
+    background-size: 80%;
   }
 
   &:after {

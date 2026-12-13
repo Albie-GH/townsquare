@@ -48,6 +48,7 @@
 <script>
 import Modal from "./Modal";
 import { mapMutations, mapState } from "vuex";
+import { roleIcon } from "../../icons";
 
 const shuffle = list => {
   const out = [...list];
@@ -103,14 +104,8 @@ export default {
   methods: {
     ...mapMutations(["toggleModal"]),
     iconStyle(role) {
-      let url = role.image && this.grimoire.isImageOptIn ? role.image : "";
-      if (!url) {
-        try {
-          url = require("../../assets/icons/" + (role.imageAlt || role.id) + ".png");
-        } catch (e) {
-          url = role.image || "";
-        }
-      }
+      const url =
+        role.image && this.grimoire.isImageOptIn ? role.image : roleIcon(role);
       return url ? { backgroundImage: `url(${url})` } : {};
     },
     // one character with its own ability, two with another character's ability

@@ -68,7 +68,8 @@ const faIcons = [
   "VoteYea",
   "WineBottle",
   "WindowMaximize",
-  "WindowMinimize"
+  "WindowMinimize",
+  "YinYang"
 ];
 const fabIcons = ["Github", "Discord"];
 library.add(

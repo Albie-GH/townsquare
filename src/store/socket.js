@@ -310,6 +310,7 @@ class LiveSession {
       pronouns: player.pronouns,
       nameLocked: !!player.nameLocked,
       revealed: player.revealed || "",
+      revealedAlignment: player.revealedAlignment || "",
       ...(player.role && player.role.team === "traveler"
         ? { roleId: player.role.id }
         : {})
@@ -376,7 +377,7 @@ class LiveSession {
       const player = players[x];
       const { roleId } = state;
       // update relevant properties
-      ["name", "id", "isDead", "isVoteless", "pronouns", "revealed", "nameLocked"].forEach(property => {
+      ["name", "id", "isDead", "isVoteless", "pronouns", "revealedAlignment", "revealed", "nameLocked"].forEach(property => {
         const value = property === "nameLocked" ? !!state[property] : state[property];
         if (player[property] !== value) {
           this._store.commit("players/update", { player, property, value });
@@ -532,7 +533,13 @@ class LiveSession {
    * @param value
    */
   sendPlayer({ player, property, value }) {
-    if (this._isSpectator || property === "reminders") return;
+    // alignment is the Storyteller's secret, like reminders
+    if (
+      this._isSpectator ||
+      property === "reminders" ||
+      property === "alignment"
+    )
+      return;
     const index = this._store.state.players.players.indexOf(player);
     if (property === "role") {
       if (value.team && value.team === "traveler") {
@@ -560,7 +567,7 @@ class LiveSession {
    * @param value
    * @private
    */
-  _updatePlayer({ index, property, value }) {
+  _updatePlayer({ index, property, value, alignment }) {
     if (!this._isSpectator) return;
     const player = this._store.state.players.players[index];
     if (!player) return;
@@ -584,6 +591,14 @@ class LiveSession {
           property: "role",
           value: role
         });
+        // your character's good / evil version, when the Storyteller sent one
+        if (alignment === "good" || alignment === "evil") {
+          this._store.commit("players/update", {
+            player,
+            property: "alignment",
+            value: alignment
+          });
+        }
       }
     } else {
       // someone just died: everyone hears it
@@ -796,15 +811,42 @@ class LiveSession {
     const message = {};
     this._store.state.players.players.forEach((player, index) => {
       if (player.id && player.role) {
-        message[player.id] = [
-          "player",
-          { index, property: "role", value: player.role.id }
-        ];
+        message[player.id] = this._roleMessage(player, index);
       }
     });
     if (Object.keys(message).length) {
       this._send("direct", message);
     }
+  }
+
+  /**
+   * Send one seat's character to the player sitting there. ST only
+   * @param index seat
+   */
+  sendRole(index) {
+    if (this._isSpectator) return;
+    const player = this._store.state.players.players[index];
+    if (!player || !player.id || !player.role || !player.role.id) return;
+    this._send("direct", { [player.id]: this._roleMessage(player, index) });
+  }
+
+  /**
+   * The message giving a player their character, with its good/evil version
+   * when the Storyteller changed it.
+   * @private
+   */
+  _roleMessage(player, index) {
+    return [
+      "player",
+      {
+        index,
+        property: "role",
+        value: player.role.id,
+        ...(player.role.id && player.alignment
+          ? { alignment: player.alignment }
+          : {})
+      }
+    ];
   }
 
   /**
@@ -1009,6 +1051,9 @@ export default store => {
         : null;
       if (role) {
         store.commit("players/update", { player, property: "role", value: role });
+        if (seat.alignment) {
+          store.commit("players/update", { player, property: "alignment", value: seat.alignment });
+        }
       }
       // the Storyteller's reminders are added to your own. One you already have
       // isn't added again, so sending the Grimoire twice doesn't double them up.
@@ -1104,7 +1149,9 @@ export default store => {
         isVoteless: !!p.isVoteless,
         pronouns: p.pronouns || "",
         nameLocked: !!p.nameLocked,
-        revealed: p.revealed || ""
+        revealed: p.revealed || "",
+        revealedAlignment: p.revealedAlignment || "",
+        alignment: p.alignment || ""
       })),
       bluffs: bluffs.map(roleRef),
       lunaticBluffs: lunaticBluffs.map(roleRef),
@@ -1156,7 +1203,7 @@ export default store => {
       const player = players[index];
       const update = (property, value) =>
         store.commit("players/update", { player, property, value });
-      ["name", "id", "isDead", "isVoteless", "pronouns", "revealed", "nameLocked"].forEach(
+      ["name", "id", "isDead", "isVoteless", "pronouns", "revealedAlignment", "revealed", "nameLocked"].forEach(
         property => {
           if ((player[property] || "") !== (sent[property] || "")) {
             update(property, sent[property]);
@@ -1165,6 +1212,10 @@ export default store => {
       );
       if ((player.role.id || "") !== (sent.role.id || "")) {
         update("role", findRole(sent.role));
+      }
+      // after the role, which puts the side back to the character's own
+      if ((player.alignment || "") !== (sent.alignment || "")) {
+        update("alignment", sent.alignment || "");
       }
       if (JSON.stringify(player.reminders) !== JSON.stringify(sent.reminders)) {
         update("reminders", sent.reminders);
@@ -1300,6 +1351,9 @@ export default store => {
         break;
       case "session/renameSelf":
         session.sendOwnName(payload);
+        break;
+      case "session/sendRole":
+        session.sendRole(payload);
         break;
       case "session/setQuizStreak":
         session.sendStreak();

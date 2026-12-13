@@ -281,6 +281,7 @@ wss.on("connection", ws => {
         id,
         peers,
         allMuted: mutedRooms.has(room),
+        allMutedSt: mutedRooms.has(room) && game.muteSt !== false,
         phase: game.phase,
         timerLeft: timerLeft(game),
         chats: chatsFor(game, members.get(id)),
@@ -304,11 +305,14 @@ wss.on("connection", ws => {
       const me = members && members.get(id);
       if (me && isSt(getGame(room), me)) {
         const on = !!msg.on;
+        // st: false is "Mute players": the Storytellers stay live
+        const st = on && msg.st !== false;
         if (on) mutedRooms.add(room);
         else mutedRooms.delete(room);
+        getGame(room).muteSt = st;
         // every Mute all / Unmute all starts over: nobody is left unmuted through it
         getGame(room).exempt.clear();
-        for (const p of members.values()) p.ws.send(JSON.stringify({ type: "mute-all", on }));
+        for (const p of members.values()) p.ws.send(JSON.stringify({ type: "mute-all", on, st }));
       }
     }
 

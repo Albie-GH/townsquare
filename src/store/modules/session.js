@@ -59,6 +59,8 @@ const mutations = {
   setClaimName: set("claimName"),
   // a seated player renames themselves (sent to the Storyteller, see socket.js)
   renameSelf() {},
+  // Storyteller: send one seat's character to its player (index; see socket.js)
+  sendRole() {},
   distributeRoles: set("isRolesDistributed"),
   // your own quiz streak (sent to everyone, see socket.js)
   setQuizStreak: set("quizStreak"),

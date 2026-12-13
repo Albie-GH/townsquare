@@ -110,6 +110,7 @@ class VoiceChat {
       urgent: false, // Urgent Line: both Storytellers muted everywhere, only on their line
       stDead: false, // the Storytellers have been marked dead (both of them together)
       allMuted: false, // the Storyteller has muted everyone (players can't unmute)
+      allMutedSt: false, // ...and the Storytellers too ("Mute all", not "Mute players")
       mutedIds: [], // playerIds currently muted (self-muted or muted by the Storyteller)
       handIds: [], // playerIds with a raised hand, including your own
       handUp: false, // your own hand is raised
@@ -204,6 +205,7 @@ class VoiceChat {
     this.state.myName = name;
     this.state.isHost = !!isHost;
     this.state.allMuted = false;
+    this.state.allMutedSt = false;
     const gen = this._gen;
     let stream;
     try {
@@ -758,11 +760,12 @@ class VoiceChat {
     this._send({ type: "rename", name: clean });
   }
 
-  // Storyteller only: mute or unmute every player (the Storyteller stays live).
-  setAllMuted(on) {
+  // Storyteller only: mute or unmute every player. st: false ("Mute players")
+  // leaves both Storytellers' mics alone.
+  setAllMuted(on, st = true) {
     if (!this.state.isHost) return;
-    this._applyAllMuted(on, true);
-    this._send({ type: "mute-all", on: !!on });
+    this._applyAllMuted(on, true, st);
+    this._send({ type: "mute-all", on: !!on, st: !!on && !!st });
   }
 
   muteAll() {
@@ -775,9 +778,14 @@ class VoiceChat {
 
   // toggled: someone just pressed Mute all / Unmute all (not joining a muted town).
   // Both Storytellers are muted in the Town Square too, but can unmute themselves.
-  _applyAllMuted(on, toggled = false) {
+  _applyAllMuted(on, toggled = false, st = true) {
     on = !!on;
-    if (toggled && this.state.isHost) this._selfMuted = on;
+    const withSt = on && st !== false;
+    // Storytellers' own mics change only when the Storytellers' part changes:
+    // "Mute players" and undoing it leave them as they are
+    const hadSt = this.state.allMuted && this.state.allMutedSt;
+    if (toggled && this.state.isHost && withSt !== hadSt) this._selfMuted = withSt;
+    this.state.allMutedSt = withSt;
     // a fresh Mute all / Unmute all: nobody stays unmuted through it
     if (toggled) this.state.exemptPlayers = [];
     this.state.allMuted = on;
@@ -1170,10 +1178,15 @@ class VoiceChat {
       this._setTimer(msg.timerLeft || 0);
       if (this.state.isHost) {
         // keep a mute the Storyteller set before the connection opened, or adopt the room's
+        if (!this.state.allMuted && msg.allMuted) {
+          this.state.allMutedSt = msg.allMutedSt !== false;
+        }
         this.state.allMuted = this.state.allMuted || !!msg.allMuted;
-        if (this.state.allMuted) this._send({ type: "mute-all", on: true });
+        if (this.state.allMuted) {
+          this._send({ type: "mute-all", on: true, st: this.state.allMutedSt });
+        }
       } else {
-        this._applyAllMuted(msg.allMuted);
+        this._applyAllMuted(msg.allMuted, false, msg.allMutedSt);
       }
       this.state.lineMuted = msg.lineMuted || [];
       this.state.urgent = !!msg.urgent;
@@ -1193,7 +1206,7 @@ class VoiceChat {
     } else if (msg.type === "peer-joined") {
       this._names.set(msg.id, msg);
     } else if (msg.type === "mute-all") {
-      this._applyAllMuted(msg.on, true);
+      this._applyAllMuted(msg.on, true, msg.st);
     } else if (msg.type === "peer-mic") {
       this._patch(msg.id, { micOn: !!msg.on, roomMicOn: msg.room !== false });
       this._syncAudio(msg.id);
@@ -1769,6 +1782,7 @@ class VoiceChat {
     this._trackOn = true;
     this._joinedAsHost = false;
     this.state.allMuted = false;
+    this.state.allMutedSt = false;
     if (this._unlockHandler) {
       ["pointerdown", "keydown"].forEach(ev =>
         document.removeEventListener(ev, this._unlockHandler)

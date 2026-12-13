@@ -10,7 +10,9 @@ const NEWPLAYER = {
   pronouns: "",
   deathSound: "", // how they last died: "execute", "reveal" or "silent" (picks the sound)
   nameLocked: false, // the Storyteller stopped this player renaming themselves
-  revealed: "" // End of Game: role id the Storyteller has revealed on this seat
+  alignment: "", // Storyteller only: "good" / "evil" when it differs from the character's own
+  revealed: "", // End of Game: role id the Storyteller has revealed on this seat
+  revealedAlignment: "" // ...and the side it was revealed on ("" = the character's own)
 };
 
 const state = () => ({
@@ -124,6 +126,8 @@ const mutations = {
     if (index >= 0) {
       // Vue.set so properties older saved players lack (e.g. revealed) stay reactive
       Vue.set(state.players[index], property, value);
+      // a new character starts on its own side again
+      if (property === "role") Vue.set(state.players[index], "alignment", "");
     }
   },
   add(state, name) {

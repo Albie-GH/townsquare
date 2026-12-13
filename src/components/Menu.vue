@@ -336,6 +336,7 @@
 <script>
 import { mapMutations, mapState } from "vuex";
 import voice from "../voice";
+import { askPlayerName } from "../namePrompt";
 import {
   sfx,
   setSfxVolume,
@@ -378,13 +379,22 @@ export default {
         this.$store.commit("setBackground", background);
       }
     },
-    hostSession() {
+    async hostSession() {
       if (this.session.sessionId) return;
       const sessionId = prompt(
         "Enter a channel number / name for your session",
         Math.round(Math.random() * 10000)
       );
       if (sessionId) {
+        // the name everyone sees on the Storyteller token (last time's to start)
+        const current = voice.state.hostName;
+        const name = await askPlayerName(
+          current === "Storyteller" ? "" : current,
+          "Enter Storyteller name",
+          "Storyteller"
+        );
+        if (this.session.sessionId) return;
+        if (name) voice.setHostName(name);
         this.$store.commit("session/clearVoteHistory");
         this.$store.commit("session/setSpectator", false);
         this.$store.commit("session/setSessionId", sessionId);
