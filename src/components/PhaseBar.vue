@@ -84,7 +84,8 @@ export default {
       isMenuOpen: false,
       phases: [
         { id: "day", label: "Day", icon: "sun" },
-        { id: "dusk", label: "Dusk", icon: "cloud-sun" },
+        // still "dusk" in the code and on the voice server
+        { id: "dusk", label: "Nomination", icon: "cloud-sun" },
         { id: "night", label: "Night", icon: "moon" },
         { id: "end", label: "End of Game", icon: "flag-checkered" }
       ]

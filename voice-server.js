@@ -524,7 +524,8 @@ wss.on("connection", ws => {
     }
 
     if (msg.type === "send-grimoire" && room) {
-      // Storyteller: show one player (the Spy) every seat's character and reminder tokens
+      // Storyteller: show one player (the Spy, the Widow) every seat's character,
+      // its good / evil side and reminder tokens
       const members = rooms.get(room);
       const me = members && members.get(id);
       if (me && isSt(getGame(room), me) && Array.isArray(msg.players)) {
@@ -534,7 +535,8 @@ wss.on("connection", ws => {
           const reminders = Array.isArray(p.reminders)
             ? p.reminders.slice(0, 30).filter(r => r && typeof r === "object")
             : [];
-          return { role, reminders };
+          const alignment = p.alignment === "good" || p.alignment === "evil" ? p.alignment : "";
+          return { role, reminders, alignment };
         });
         sendTo(room, String(msg.to || "").slice(0, 40), { type: "grimoire", players });
       }

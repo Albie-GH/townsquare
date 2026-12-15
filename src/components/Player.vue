@@ -416,8 +416,8 @@ import { mapGetters, mapState } from "vuex";
 import { roleIcon, defaultAlignment } from "../icons";
 import voice from "../voice";
 
-// characters that get to see the Grimoire (add "widow" etc. here)
-const GRIMOIRE_ROLES = ["spy"];
+// characters that get to see the Grimoire (add more here)
+const GRIMOIRE_ROLES = ["spy", "widow"];
 
 // End of Game: revealing as one of these turns the card over a second time
 const TWISTS = ["drunk", "lunatic"];
@@ -507,7 +507,7 @@ export default {
         !(this.myChat && this.theirChat && this.myChat.id === this.theirChat.id)
       );
     },
-    // the Storyteller can show the Spy the Grimoire as it is right now
+    // the Storyteller can show the Spy or the Widow the Grimoire as it is right now
     canSendGrimoire: function() {
       return (
         !this.session.isSpectator &&

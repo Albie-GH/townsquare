@@ -99,7 +99,7 @@ export default new Vuex.Store({
   state: {
     grimoire: {
       isNight: false,
-      isNightOrder: false, // night order on the seats, off until switched on
+      isNightOrder: true, // night order on the seats: on for Storytellers, off for players
       isPublic: false, // grimoire shown by default
       isMenuOpen: false,
       isStatic: false,

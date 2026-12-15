@@ -1314,6 +1314,8 @@ export default store => {
   };
   // the constructor reconnects to a stored session without a mutation
   if (store.state.session.sessionId) joinVoice(store.state);
+  // a reloaded player (restored before this listens) starts with it off too
+  store.commit("toggleNightOrder", !store.state.session.isSpectator);
 
   let nightMuteTimer = null; // mutes everyone a few seconds after night falls
 
@@ -1351,6 +1353,11 @@ export default store => {
         break;
       case "session/renameSelf":
         session.sendOwnName(payload);
+        break;
+      // the night order on the seats starts on for Storytellers, off for players
+      // (either can still switch it in the menu)
+      case "session/setSpectator":
+        store.commit("toggleNightOrder", !payload);
         break;
       case "session/sendRole":
         session.sendRole(payload);
