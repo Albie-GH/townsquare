@@ -3,18 +3,44 @@
     class="phase-bar"
     :class="[
       voice.phase,
-      { ticking: voice.timerActive, editable: canEdit, open: isMenuOpen }
+      { ticking: timerShown, editable: canEdit, open: isMenuOpen }
     ]"
-    :title="canEdit ? 'Set the phase or start a chat timer' : ''"
+    :title="canEdit ? 'Set the phase or start a timer' : ''"
     @click="toggleMenu"
   >
     <span class="phase">
       <font-awesome-icon :icon="icon" />
       {{ label }}
     </span>
-    <span class="timer" v-if="voice.timerActive" :class="{ low: seconds <= 30 }">
+    <span
+      class="timer"
+      v-if="timerShown"
+      :class="{ low: seconds <= 30, paused: voice.talkPaused }"
+    >
       <font-awesome-icon icon="clock" />
       {{ clock }}
+    </span>
+    <!-- Storytellers only: how long this night has taken so far -->
+    <span
+      class="timer"
+      v-if="voice.nightStart && canEdit"
+      title="How long this night has taken (only Storytellers see this)"
+    >
+      <font-awesome-icon icon="clock" />
+      {{ nightClock }}
+    </span>
+    <!-- Storytellers: pause / resume and stop the discussion timer -->
+    <span class="controls" v-if="voice.talkActive && canEdit" @click.stop>
+      <span
+        class="control"
+        :title="voice.talkPaused ? 'Resume the timer' : 'Pause the timer'"
+        @click="toggleTalk"
+      >
+        <font-awesome-icon :icon="voice.talkPaused ? 'play' : 'pause'" />
+      </span>
+      <span class="control" title="Stop the timer" @click="stopTalk">
+        <font-awesome-icon icon="stop" />
+      </span>
     </span>
     <!-- Storyteller only: phase and chat timer -->
     <transition name="fold">
@@ -29,17 +55,29 @@
           <font-awesome-icon :icon="p.icon" />{{ p.label }}
           <em v-if="voice.phase === p.id">(current)</em>
         </li>
-        <li class="headline">Chat timer</li>
-        <li v-if="voice.timerActive" @click="stopTimer">
-          <font-awesome-icon icon="clock" />Stop chat timer
-        </li>
-        <li
-          v-else
-          @click="startTimer"
-          :class="{ disabled: voice.phase !== 'day' || !voice.joined }"
-        >
-          <font-awesome-icon icon="clock" />Start chat timer
-        </li>
+        <!-- the nomination phase has the discussion timer instead of the chat timer -->
+        <template v-if="voice.phase === 'dusk'">
+          <li class="headline">Discussion timer</li>
+          <li v-if="voice.talkActive" @click="stopTalk">
+            <font-awesome-icon icon="clock" />Stop discussion timer
+          </li>
+          <li v-else @click="startTalk" :class="{ disabled: !voice.joined }">
+            <font-awesome-icon icon="clock" />Start discussion timer
+          </li>
+        </template>
+        <template v-else>
+          <li class="headline">Chat timer</li>
+          <li v-if="voice.timerActive" @click="stopTimer">
+            <font-awesome-icon icon="clock" />Stop chat timer
+          </li>
+          <li
+            v-else
+            @click="startTimer"
+            :class="{ disabled: voice.phase !== 'day' || !voice.joined }"
+          >
+            <font-awesome-icon icon="clock" />Start chat timer
+          </li>
+        </template>
         <li class="headline">Music</li>
         <li
           v-for="t in tracks"
@@ -106,16 +144,30 @@ export default {
     label() {
       return this.current.label;
     },
+    // the chat timer (day) or the discussion timer (nomination phase)
+    timerShown() {
+      return this.voice.timerActive || this.voice.talkActive;
+    },
     seconds() {
-      return Math.max(0, Math.ceil((this.voice.timerEnd - this.now) / 1000));
+      const { talkActive, talkPaused, talkLeft, talkEnd, timerEnd } = this.voice;
+      const left = talkPaused
+        ? talkLeft
+        : (talkActive ? talkEnd : timerEnd) - this.now;
+      return Math.max(0, Math.ceil(left / 1000));
     },
     clock() {
-      const m = Math.floor(this.seconds / 60);
-      const s = this.seconds % 60;
-      return `${m}:${s < 10 ? "0" : ""}${s}`;
+      return this.format(this.seconds);
+    },
+    nightClock() {
+      const passed = this.now - this.voice.nightStart;
+      return this.format(Math.max(0, Math.floor(passed / 1000)));
     }
   },
   methods: {
+    format(seconds) {
+      const s = seconds % 60;
+      return `${Math.floor(seconds / 60)}:${s < 10 ? "0" : ""}${s}`;
+    },
     toggleMenu() {
       if (this.canEdit) this.isMenuOpen = !this.isMenuOpen;
     },
@@ -167,6 +219,20 @@ export default {
     stopTimer() {
       this.isMenuOpen = false;
       voice.stopTimer();
+    },
+    startTalk() {
+      if (this.voice.phase !== "dusk" || !this.voice.joined) return;
+      this.isMenuOpen = false;
+      const input = prompt("Discussion timer length in minutes", "5");
+      const minutes = parseFloat(input);
+      if (minutes > 0) voice.startTalk(minutes * 60);
+    },
+    toggleTalk() {
+      voice.pauseTalk(!this.voice.talkPaused);
+    },
+    stopTalk() {
+      this.isMenuOpen = false;
+      voice.stopTalk();
     }
   },
   mounted() {
@@ -227,6 +293,24 @@ export default {
     font-variant-numeric: tabular-nums;
     &.low {
       color: #ff6b6b;
+    }
+    &.paused {
+      opacity: 0.5;
+    }
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    margin-left: -6px;
+    .control {
+      padding: 0 4px;
+      cursor: pointer;
+      &:hover {
+        color: red;
+      }
+      svg {
+        margin: 0;
+      }
     }
   }
   svg {

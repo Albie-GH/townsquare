@@ -20,7 +20,7 @@ function getGame(room) {
     // cohost: playerId of the co-Storyteller (kept if they reload)
     // lineMuted: Storytellers muted on the always-open line between the two Storytellers
     // urgent: both Storytellers muted everywhere, talking only over their line
-    games.set(room, { phase: "day", timerEnd: 0, timer: null, chats: [], reqs: new Map(), seq: 0, muted: new Set(), exempt: new Set(), cohost: "", cohostName: "", lineMuted: new Set(), urgent: false, stDead: false, dms: new Map() });
+    games.set(room, { phase: "day", timerEnd: 0, timer: null, chats: [], reqs: new Map(), seq: 0, muted: new Set(), exempt: new Set(), cohost: "", cohostName: "", lineMuted: new Set(), urgent: false, stDead: false, dms: new Map(), talk: null, nightStart: 0 });
   }
   return games.get(room);
 }
@@ -204,11 +204,40 @@ function stopTimer(room, game) {
   broadcast(room, { type: "timer", left: 0 });
   endChats(room, game);
 }
+// The discussion timer (nomination phase): only a countdown, nothing closes when it
+// runs out. game.talk is null or { end, left, timer }; timer is null while paused.
+function talkState(game) {
+  const t = game.talk;
+  if (!t) return { left: 0, paused: false };
+  return { left: t.timer ? Math.max(0, t.end - Date.now()) : t.left, paused: !t.timer };
+}
+function clearTalk(game) {
+  if (game.talk) clearTimeout(game.talk.timer);
+  game.talk = null;
+}
+function runTalk(room, game, ms) {
+  clearTalk(game);
+  game.talk = {
+    end: Date.now() + ms,
+    left: ms,
+    timer: setTimeout(() => {
+      game.talk = null;
+      broadcast(room, { type: "talk", left: 0, paused: false, done: true });
+    }, ms)
+  };
+}
+// how long this night has lasted so far (the Storytellers' night timer)
+function nightFor(game) {
+  return game.phase === "night" && game.nightStart ? Date.now() - game.nightStart : 0;
+}
 function setPhase(room, game, phase, reason) {
+  // the same phase can arrive twice: only a new night starts the count again
+  if (phase === "night" && game.phase !== "night") game.nightStart = Date.now();
   game.phase = phase;
+  if (phase !== "dusk") clearTalk(game); // clients drop it with the phase
   if (game.timerEnd) stopTimer(room, game);
   else endChats(room, game);
-  broadcast(room, { type: "phase", phase, reason: reason || "" });
+  broadcast(room, { type: "phase", phase, reason: reason || "", nightFor: nightFor(game) });
 }
 function leaveChat(room, game, playerId) {
   const chat = chatOf(game, playerId);
@@ -283,7 +312,9 @@ wss.on("connection", ws => {
         allMuted: mutedRooms.has(room),
         allMutedSt: mutedRooms.has(room) && game.muteSt !== false,
         phase: game.phase,
+        nightFor: nightFor(game),
         timerLeft: timerLeft(game),
+        talk: talkState(game),
         chats: chatsFor(game, members.get(id)),
         busy: busyFor(game, members.get(id)),
         mutedPlayers: [...game.muted],
@@ -375,6 +406,28 @@ wss.on("connection", ws => {
       const me = members && members.get(id);
       const game = getGame(room);
       if (me && isSt(game, me) && game.timerEnd) stopTimer(room, game);
+    }
+
+    // Storytellers: start, pause / resume or stop the discussion timer
+    if (["talk-start", "talk-pause", "talk-stop"].includes(msg.type) && room) {
+      const members = rooms.get(room);
+      const me = members && members.get(id);
+      const game = getGame(room);
+      if (!me || !isSt(game, me) || game.phase !== "dusk") return;
+      if (msg.type === "talk-start") {
+        const ms = Math.max(5000, Math.min(MAX_TIMER_MS, Math.round(Number(msg.seconds) * 1000) || 0));
+        runTalk(room, game, ms);
+      } else {
+        if (!game.talk) return;
+        const { left, paused } = talkState(game);
+        if (msg.type === "talk-stop") clearTalk(game);
+        else if (!!msg.on === paused) return; // both Storytellers pressed it
+        else if (msg.on) {
+          clearTimeout(game.talk.timer);
+          game.talk = { end: 0, left, timer: null };
+        } else runTalk(room, game, left);
+      }
+      broadcast(room, { type: "talk", ...talkState(game) });
     }
 
     if (msg.type === "chat-request" && room) {
@@ -864,6 +917,7 @@ wss.on("connection", ws => {
       const game = games.get(room);
       if (game) {
         clearTimeout(game.timer);
+        clearTalk(game);
         for (const req of game.reqs.values()) clearTimeout(req.timer);
       }
       games.delete(room);

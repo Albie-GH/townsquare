@@ -117,6 +117,12 @@ class VoiceChat {
       phase: "day", // day | dusk | night, shared by the Storyteller
       timerActive: false, // the chat timer is running (private chats allowed)
       timerEnd: 0, // local clock time (ms) when the chat timer runs out
+      nightStart: 0, // local clock time (ms) when this night began, 0 outside the night
+      talkActive: false, // the discussion timer (nomination phase) is running or paused
+      talkPaused: false,
+      talkEnd: 0, // local clock time (ms) when it runs out
+      talkLeft: 0, // ms left, while it is paused
+      talkDone: false, // Storytellers: it ran out and they haven't pressed OK yet
       chats: [], // chats you may see: { id, num, whisper, members: [playerId], hidden: [playerId] }
       busy: [], // playerIds in a private Storyteller chat, nobody outside can hear them
       invisible: false, // Storyteller: sitting in a room unseen, mic locked off
@@ -1039,6 +1045,8 @@ class VoiceChat {
     }
     this.state.phase = phase;
     if (this.state.timerActive) this._setTimer(0);
+    if (phase !== "dusk") this._setTalk();
+    this._setNight();
     this._send({ type: "phase", phase });
   }
 
@@ -1050,6 +1058,41 @@ class VoiceChat {
   stopTimer() {
     if (!this.state.isHost) return;
     this._send({ type: "timer-stop" });
+  }
+
+  // Storyteller only: the discussion timer in the nomination phase
+  startTalk(seconds) {
+    if (!this.state.isHost || this.state.phase !== "dusk") return;
+    this._send({ type: "talk-start", seconds });
+  }
+
+  pauseTalk(on) {
+    if (!this.state.isHost) return;
+    this._send({ type: "talk-pause", on: !!on });
+  }
+
+  stopTalk() {
+    if (!this.state.isHost) return;
+    this._send({ type: "talk-stop" });
+  }
+
+  dismissTalkDone() {
+    this.state.talkDone = false;
+  }
+
+  // counts how long the night has taken so far (only Storytellers are shown it)
+  _setNight(elapsedMs = 0) {
+    this.state.nightStart =
+      this.state.phase === "night" ? Date.now() - elapsedMs : 0;
+  }
+
+  // done: it ran out by itself, which only the Storytellers are told
+  _setTalk({ left = 0, paused = false, done = false } = {}) {
+    this.state.talkActive = left > 0;
+    this.state.talkPaused = left > 0 && !!paused;
+    this.state.talkLeft = left;
+    this.state.talkEnd = left > 0 ? Date.now() + left : 0;
+    this.state.talkDone = !!done && this.state.isHost;
   }
 
   _setTimer(leftMs) {
@@ -1176,6 +1219,8 @@ class VoiceChat {
       this.state.exemptPlayers = msg.exemptPlayers || [];
       this._applyLocked();
       this._setTimer(msg.timerLeft || 0);
+      this._setTalk(msg.talk);
+      this._setNight(msg.nightFor);
       if (this.state.isHost) {
         // keep a mute the Storyteller set before the connection opened, or adopt the room's
         if (!this.state.allMuted && msg.allMuted) {
@@ -1237,6 +1282,10 @@ class VoiceChat {
       this._serverPhase = msg.phase;
       this.state.phase = msg.phase;
       this._setTimer(0);
+      if (msg.phase !== "dusk") this._setTalk();
+      this._setNight(msg.nightFor);
+    } else if (msg.type === "talk") {
+      this._setTalk(msg);
     } else if (msg.type === "timer") {
       // closing: a Storyteller called dusk early, the bell rings now (as it would
       // 5 seconds before the timer runs out)
@@ -1823,6 +1872,8 @@ class VoiceChat {
     this.state.phase = "day";
     this.state.timerActive = false;
     this.state.timerEnd = 0;
+    this._setTalk();
+    this._setNight();
     this.state.chats = [];
     this.state.busy = [];
     this.state.mutedPlayers = [];

@@ -19,6 +19,13 @@
     <div class="prompt notice closing" v-if="closingIn > 0">
       Private Room is closing in {{ closingIn }}
     </div>
+    <!-- Storytellers: the discussion timer ran out, stays until answered -->
+    <div class="prompt" v-if="voice.talkDone">
+      <div class="text">The discussion timer has run out</div>
+      <div class="buttons">
+        <div class="button townsfolk" @click="dismissTalkDone">OK</div>
+      </div>
+    </div>
     <!-- your request is waiting because they are in a chat -->
     <div class="prompt" v-if="onHold">
       <div class="text">You are on hold</div>
@@ -193,6 +200,9 @@ export default {
     },
     reconnect() {
       voice.reconnect();
+    },
+    dismissTalkDone() {
+      voice.dismissTalkDone();
     },
     dismissDisconnected() {
       voice.dismissDisconnected();
